@@ -708,11 +708,11 @@ class GameScene extends Phaser.Scene {
   private fireProjectileFrom(actor: Phaser.Physics.Arcade.Sprite) {
     const { x, y } = weaponMuzzle(actor.x, actor.y, this.equippedWeapon);
     actor.setData('shotAt', this.time.now);
-    const weapon = weaponProfile(this.equippedWeapon, this.weaponLevels);
+    const weapon = weaponProfile(this.equippedWeapon, this.weaponLevels, this.weaponStats.damage);
     for (const angle of weapon.angles) {
       const projectile = new Projectile(this, x, y);
       this.projectiles.add(projectile);
-      projectile.damage = weapon.damage + this.weaponStats.damage - 1;
+      projectile.damage = weapon.damage;
       projectile.splash = weapon.splash;
       projectile.range = weapon.range;
       projectile.setTint(weapon.color).setBlendMode(Phaser.BlendModes.ADD);
@@ -1115,13 +1115,13 @@ class GameScene extends Phaser.Scene {
         break;
 
       case 'heavy-rounds':
-        this.weaponStats.damage += 1;
+        this.weaponStats.damage *= 1.1;
 
         this.updateWeaponStatsText();
 
         this.showUpgradeNotification(
           'HEAVY ROUNDS',
-          `Bullet Damage: ${this.weaponStats.damage}`
+          'Weapon damage +10%'
         );
 
         break;
@@ -1180,7 +1180,7 @@ class GameScene extends Phaser.Scene {
     this.squadText.setColor(troops > 0 ? '#6ee7b7' : '#ff8a80');
     this.weaponStatsText.setText([
       WEAPONS[this.equippedWeapon].name.toUpperCase() + ' • LV ' + weaponLevel(this.weaponLevels, this.equippedWeapon),
-      `Damage: ${Number((weaponProfile(this.equippedWeapon, this.weaponLevels).damage + this.weaponStats.damage - 1).toFixed(2))}`,
+      `Damage: ${weaponProfile(this.equippedWeapon, this.weaponLevels, this.weaponStats.damage).damage}`,
       `Fire Rate: ${Math.round(weaponProfile(this.equippedWeapon, this.weaponLevels).interval * this.weaponStats.fireRate / 250)}ms`,
 
     ]);
@@ -1342,7 +1342,7 @@ class GameScene extends Phaser.Scene {
       card.setBackgroundColor(selected ? '#236957' : '#263544');
       card.setColor(selected ? '#ffffff' : '#cbd5e1');
     });
-    const descriptions = { 'fire-rate': '+10% FIRE RATE', troop: '+1 TROOP', damage: '+1 DAMAGE' };
+    const descriptions = { 'fire-rate': '+10% FIRE RATE', troop: '+1 TROOP', damage: '+10% DAMAGE' };
     this.bonusPrompt?.setText('Selected: ' + descriptions[bonus] + '\nSPACE: ' + (this.endlessRound ? 'Endless round ' + (this.endlessRound + 1) : 'Enter ' + STAGES[this.stage].name));
   }
 
@@ -1377,7 +1377,7 @@ class GameScene extends Phaser.Scene {
     const labels = [
       '[1] FIRE RATE\n+10% • Any weapon',
       '[2] +1 TROOP\nOne extra soldier',
-      '[3] +1 DAMAGE\nEvery projectile',
+      '[3] +10% DAMAGE\nAny weapon',
     ];
     const choices: StageBonus[] = ['fire-rate', 'troop', 'damage'];
     this.bonusCards = labels.map((label, i) => this.add.text(160 + i * 240, 460, label, {

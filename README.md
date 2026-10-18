@@ -60,8 +60,8 @@ Base values before any stat modifiers:
 | --- | --- | --- | --- |
 | Pistol | 1 | 450 ms | Starting weapon; single focused shot |
 | Machine gun | 1 | 210 ms | Fast, focused fire |
-| Shotgun | 2 | 650 ms | 3/5/7 pellets by level; 430-pixel range |
-| Rocket launcher | 8 | 1,100 ms | Slower projectile; 95-pixel splash radius |
+| Shotgun | 2 | 750 ms | 3/5/7 pellets by level; 430-pixel range |
+| Rocket launcher | 8 | 1,250 ms | Slower projectile; 95-pixel splash radius |
 
 Rockets can damage multiple nearby enemies, obstacles, and the boss. Each projectile retains the damage and behavior it had when fired, even after a weapon switch.
 
@@ -73,7 +73,7 @@ A first pickup unlocks a weapon at Level 1. Collecting the equipped weapon again
 
 | Weapon | Level 1 | Level 2 | Level 3 |
 | --- | --- | --- | --- |
-| Machine gun | 210 ms between volleys | 175 ms | 145 ms |
+| Machine gun | 210 ms between volleys | 180 ms | 155 ms |
 | Shotgun | 3 pellets, 0.07-radian spread (narrow) | 5 pellets, 0.105-radian spread (medium) | 7 pellets, 0.14-radian spread (wide) |
 | Rocket launcher | 95-pixel blast radius | 115 pixels | 135 pixels |
 
@@ -111,7 +111,7 @@ Six hordes grow from 12 to 32 enemies. The first encounter stays all-Grunt; late
 
 ### Stage 2: Ruined city
 
-After each of the first two victories, choose one bonus: **+10% fire rate** for any weapon, **+1 troop**, or **+1 damage per projectile** for the squad. Click a card or press 1, 2, or 3, then press Space to continue. You can change your selection before continuing. Troops, weapon, damage boosts, and score carry over; there is no automatic healing. Damage and fire-rate bonuses last for the run and also apply after switching weapons. Each fire-rate choice multiplies shots per second by 1.1 (dividing the firing interval by 1.1), stacks with weapon levels, and does not heal the squad.
+After each of the first two victories, choose one bonus: **+10% fire rate** for any weapon, **+1 troop**, or **+10% weapon damage** for the squad. Click a card or press 1, 2, or 3, then press Space to continue. You can change your selection before continuing. Troops, weapon, damage boosts, and score carry over; there is no automatic healing. Damage and fire-rate bonuses last for the run and also apply after switching weapons. Each fire-rate choice multiplies shots per second by 1.1 (dividing the firing interval by 1.1), stacks with weapon levels, and does not heal the squad.
 
 The city has larger mixed groups of Grunts, Runners, and Tanks. Its **Siege Brute** has 650 health and stops at range to target the squad's position with delayed ground strikes. Move out of the marked area before impact.
 
@@ -216,7 +216,7 @@ Weapon barrels roll down the left lane with 24/30/36 HP for Level 1/2/3 rewards,
 
 Troop barrels roll down the right lane with an upright 10-HP countdown. Destroying one recruits a soldier immediately without a card pickup.
 
-Weapon damage increases by level: machine gun 1/1.2/1.4, shotgun 2/2.4/2.8 per pellet, and rocket launcher 8/9.6/11.2. Stage damage bonuses are added afterward. The starting pistol stays at 1 damage.
+Weapon damage increases by level: machine gun 1/1.1/1.2, shotgun 2/2.2/2.4 per pellet, and rocket launcher 8/9/10. Each stage damage reward multiplies weapon damage by 1.1, stacking across stages and weapon switches. The starting pistol stays at 1 damage.
 
 ## Build versions
 

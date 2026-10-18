@@ -17,7 +17,7 @@ export function createTouchControls(options: {
   const choices: StageBonus[] = ['fire-rate', 'troop', 'damage'];
   const buttons = choices.map((choice, index) => {
     const button = document.createElement('button');
-    button.textContent = ['+10% fire rate', '+1 troop', '+1 damage'][index];
+    button.textContent = ['+10% fire rate', '+1 troop', '+10% damage'][index];
     button.onclick = () => { options.bonus(choice); refresh(); };
     rewards.append(button); return button;
   });

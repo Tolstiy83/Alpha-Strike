@@ -31,7 +31,7 @@ export function nextStage(carry: StageCarry, bonus: StageBonus): StageCarry | un
     health: carry.health ?? 100,
     troops: (carry.troops ?? 2) + (bonus === 'troop' ? 1 : 0),
     stats: { fireRate: (carry.stats?.fireRate ?? 250) / (bonus === 'fire-rate' ? 1.1 : 1),
-      damage: (carry.stats?.damage ?? 1) + (bonus === 'damage' ? 1 : 0) },
+      damage: (carry.stats?.damage ?? 1) * (bonus === 'damage' ? 1.1 : 1) },
   };
 }
 

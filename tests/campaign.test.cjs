@@ -39,12 +39,12 @@ test('each reward changes only its benefit, carries equipment, and never mutates
     assert.equal(result.stage, 2); assert.equal(result.weapon, 'shotgun'); assert.equal(result.score, 5000);
     assert.equal(result.health, 75);
     assert.equal(result.troops, bonus === 'troop' ? 1 : 0);
-    assert.equal(result.stats.damage, bonus === 'damage' ? 3 : 2); assert.equal(result.stats.fireRate, bonus === 'fire-rate' ? 200 / 1.1 : 200);
+    assert.equal(result.stats.damage, bonus === 'damage' ? 2.2 : 2); assert.equal(result.stats.fireRate, bonus === 'fire-rate' ? 200 / 1.1 : 200);
     assert.deepEqual(carry, original);
   }
   assert.equal(nextStage({ ...carry, stage: 2 }, 'damage').stage, 3);
   assert.equal(nextStage({ ...carry, stage: 3 }, 'damage'), undefined);
-  assert.equal(nextStage(nextStage(carry, 'damage'), 'damage').stats.damage, 4);
+  assert.ok(Math.abs(nextStage(nextStage(carry, 'damage'), 'damage').stats.damage - 2.42) < 1e-10);
 });
 
 test('lane warnings cover screen edges without gaps or double-owned boundaries', () => {
@@ -109,7 +109,7 @@ test('bonus selection is required, can change before continuing, and cannot awar
   scene.advanceStage(); assert.equal(restarts.length, 0);
   scene.selectBonus('fire-rate'); scene.selectBonus('damage'); scene.advanceStage(); scene.advanceStage();
   assert.equal(restarts.length, 1); assert.equal(restarts[0].stage, 2);
-  assert.equal(restarts[0].health, 40); assert.equal(restarts[0].stats.damage, 3);
+  assert.equal(restarts[0].health, 40); assert.equal(restarts[0].stats.damage, 2.2);
   assert.equal(restarts[0].weapon, 'rocket-launcher'); assert.equal(restarts[0].troops, 0);
 });
 test('stage two offers rewards; final victory and defeat start a fresh campaign', () => {
@@ -258,7 +258,7 @@ test('weapon levels improve their signature behavior without changing base defin
   for (const id of ['machine-gun', 'shotgun', 'rocket-launcher']) {
     const first = weaponProfile(id, { [id]: 1 }); const third = weaponProfile(id, { [id]: 3 });
     assert.ok(third.damage > first.damage);
-    if (id === 'machine-gun') { assert.equal(first.interval, 210); assert.equal(third.interval, 145); }
+    if (id === 'machine-gun') { assert.equal(first.interval, 210); assert.equal(third.interval, 155); }
     if (id === 'shotgun') { assert.equal(third.angles.length, 7); assert.ok(Math.abs(third.angles[0]) > Math.abs(first.angles[0])); }
     if (id === 'rocket-launcher') { assert.equal(first.splash, 95); assert.equal(third.splash, 135); }
     assert.equal(weaponProfile(id, { [id]: 1 }).interval, WEAPONS[id].interval);
@@ -462,7 +462,7 @@ test('shotgun upgrades add symmetric pellets across increasingly wide spreads', 
     assert.equal(profile.angles.length, level * 2 + 1);
     assert.equal(profile.angles[level], 0);
     for (let i = 0; i < level; i++) assert.equal(profile.angles[i], -profile.angles[profile.angles.length - 1 - i]);
-    assert.equal(profile.damage, [2, 2.4, 2.8][level - 1]); assert.equal(profile.interval, 650); assert.equal(profile.range, 430);
+    assert.equal(profile.damage, [2, 2.2, 2.4][level - 1]); assert.equal(profile.interval, 750); assert.equal(profile.range, 430);
   }
 });
 
@@ -489,4 +489,18 @@ test('weapon action frames recover after firing and muzzle positions match barre
     assert.equal(weaponAnimation(id, 1200).recoil, 0);
     assert.equal(weaponMuzzle(400, 680, id).y, 680 - 52 - WEAPON_LENGTH[id] * WEAPON_SCALE);
   }
+});
+
+
+test('balanced weapon roles and percentage damage rewards work across every weapon level', () => {
+ const { weaponProfile } = load('src/data/weapons.ts');
+ const expected = { pistol: [1,1,1], 'machine-gun': [1,1.1,1.2], shotgun: [2,2.2,2.4], 'rocket-launcher': [8,9,10] };
+ const bonus = nextStage({stage:1}, 'damage');
+ assert.equal(bonus.stats.damage, 1.1);
+ for (const [id, damages] of Object.entries(expected)) for (let level=1; level<=3; level++) {
+   assert.equal(weaponProfile(id, {[id]:level}).damage, damages[level-1]);
+   assert.equal(weaponProfile(id, {[id]:level}, bonus.stats.damage).damage, Number((damages[level-1]*1.1).toFixed(2)));
+ }
+ assert.equal(weaponProfile('machine-gun', {'machine-gun':2}).interval, 180);
+ assert.equal(weaponProfile('rocket-launcher', {}).interval, 1250);
 });

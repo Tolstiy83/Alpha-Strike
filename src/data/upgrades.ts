@@ -17,7 +17,7 @@ export const UPGRADES:
   Record<UpgradeId, UpgradeDefinition> = {
 
   'machine-gun': { id: 'machine-gun', name: 'Machine Gun', cardLabel: 'MACHINE\nGUN', description: 'Fast focused fire' },
-  shotgun: { id: 'shotgun', name: 'Shotgun', cardLabel: 'SHOTGUN', description: 'Three close-range pellets' },
+  shotgun: { id: 'shotgun', name: 'Shotgun', cardLabel: 'SHOTGUN', description: 'Close-range spread: 3/5/7 pellets' },
   'rocket-launcher': { id: 'rocket-launcher', name: 'Rocket Launcher', cardLabel: 'ROCKETS', description: 'Explosive area damage' },
   'rapid-fire': {
     id: 'rapid-fire',
@@ -30,7 +30,7 @@ export const UPGRADES:
     id: 'heavy-rounds',
     name: 'Heavy Rounds',
     cardLabel: 'HEAVY\nROUNDS',
-    description: 'Bullet Damage +1',
+    description: 'Weapon damage +10%',
   },
 
   'add-troop': {
