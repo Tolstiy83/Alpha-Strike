@@ -1,3 +1,4 @@
+import { battlefieldHeight } from './ui/battlefieldSize';
 import { createMobileHud } from './ui/mobileHud';
 import { createTouchControls } from './ui/touchControls';
 import { createWeaponTextures, weaponMuzzle } from './visuals/weapons';
@@ -33,6 +34,7 @@ import {
 
 class GameScene extends Phaser.Scene {
   private touchControls?: ReturnType<typeof createTouchControls>;
+  private mobileLayout = false;
   private mobileHud?: ReturnType<typeof createMobileHud>;
   private stage = 1;
   private difficulty: Difficulty = 'normal';
@@ -182,7 +184,7 @@ class GameScene extends Phaser.Scene {
 
     if (carry.stats) this.weaponStats = { ...carry.stats };
     this.createTextures();
-    this.createRoad();
+    this.createRoad(!carry.started);
     createWeaponTextures(this);
     installCharacterArt(this, () => ({ id: this.equippedWeapon, level: weaponLevel(this.weaponLevels, this.equippedWeapon) }));
 
@@ -193,7 +195,7 @@ class GameScene extends Phaser.Scene {
     this.player = new Player(
       this,
       this.scale.width / 2,
-      680
+      this.scale.height - 220
     );
 
     this.troopSystem =
@@ -256,6 +258,7 @@ class GameScene extends Phaser.Scene {
     // -----------------------
     // HUD
     // -----------------------
+    const hudStart = this.children.length;
     this.weaponStatsText = this.add.text(
       20,
       145,
@@ -408,6 +411,21 @@ class GameScene extends Phaser.Scene {
       window.removeEventListener('pagehide', onPageHide);
       this.input.keyboard?.off('keydown', onBonus);
     });
+    const desktopHud = this.children.list.slice(hudStart) as Phaser.GameObjects.Text[];
+    const mobileQuery = window.matchMedia('(pointer: coarse), (max-width: 600px)');
+    const syncLayout = () => {
+      this.mobileLayout = mobileQuery.matches;
+      this.resizeBattlefield(readBattlefieldHeight());
+      for (const item of desktopHud) if (item.active) item.setVisible(!this.mobileLayout);
+      soundButton.setVisible(!this.mobileLayout);
+      this.progressFill.setVisible(!this.mobileLayout);
+      (this.children.getByName('desktop-hud-background') as Phaser.GameObjects.Rectangle)?.setVisible(!this.mobileLayout);
+      for (const item of [this.bossLabel, this.bossBar, this.bossBarBackground]) item?.setVisible(!this.mobileLayout);
+    };
+    syncLayout();
+    mobileQuery.addEventListener('change', syncLayout);
+    window.addEventListener('resize', syncLayout);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { mobileQuery.removeEventListener('change', syncLayout); window.removeEventListener('resize', syncLayout); });
     this.mobileHud = createMobileHud();
     this.touchControls = createTouchControls({
       position: () => this.player.x,
@@ -421,13 +439,34 @@ class GameScene extends Phaser.Scene {
     if (!carry.started) this.showStartMenu();
   }
 
+  private resizeBattlefield(height: number) {
+    const offset = height - this.scale.height;
+    if (!offset) return;
+    this.scale.resize(800, height);
+    this.physics.world.setBounds(0, 0, 800, height);
+    this.cameras.main.setSize(800, height);
+    document.documentElement.style.setProperty('--battlefield-ratio', String(800 / height));
+    // Move the formation together; enemies keep their position on the road.
+    for (const actor of [this.player, ...this.troopSystem.getTroops()]) {
+      (actor.body as Phaser.Physics.Arcade.Body).reset(actor.x, actor.y + offset);
+    }
+    this.children.getByName('battlefield-road')?.destroy();
+    this.children.getByName('desktop-hud-background')?.destroy();
+    drawDesertRoad(this, this.stage >= 2, this.stage === 3);
+    this.bossWarning?.setY(this.player.y);
+    this.bossCountdown?.setY(this.player.y);
+    this.bossWarningText?.setY(this.player.y - 115);
+    this.bossLaneWarning?.setPosition(this.bossLaneWarning.x, (240 + height) / 2).setSize(800 / 3, height - 240);
+  }
+
   update(time: number, delta: number) {
     this.touchControls?.refresh();
     if (this.mobileHud) {
-      const warning = this.boss?.active && this.bossWarningText ? ' • DODGE ' + ((1 - this.boss.attackProgress) * this.boss.windupDuration / 1000).toFixed(1) + 's' : '';
-      this.mobileHud.update(WEAPONS[this.equippedWeapon].name + ' Lv ' + weaponLevel(this.weaponLevels, this.equippedWeapon) +
-        ' • Troops ' + this.troopSystem.getTroopCount() + ' • HP ' + this.playerHealth,
-        this.boss?.active && this.boss.health > 0 ? 'BOSS ' + Math.ceil(this.boss.health) + '/' + this.boss.maxHealth + warning : this.runLabel + ' • ' + this.difficulty.toUpperCase(), this.time.now);
+      this.mobileHud.update(
+        [String(Math.ceil(this.playerHealth)), String(this.troopSystem.getTroopCount()),
+          WEAPONS[this.equippedWeapon].name + ' Lv ' + weaponLevel(this.weaponLevels, this.equippedWeapon)],
+        this.boss?.active && this.boss.health > 0 ? this.boss.health : 0,
+        this.boss?.maxHealth ?? 1, !!this.bossWarningText, this.time.now);
     }
     if (this.menuOpen || this.isGameOver || this.stageFinished) {
       return;
@@ -614,11 +653,11 @@ class GameScene extends Phaser.Scene {
     this.showResults(false);
   }
 
-  private createRoad() {
+  private createRoad(showLaneLabels: boolean) {
     drawDesertRoad(this, this.stage >= 2, this.stage === 3);
     for (const [x, title, color] of [[160, 'WEAPONS', '#ffd27a'], [400, 'HORDE', '#ff9380'], [640, '+1 TROOP', '#83dcff']] as const) {
       this.add.text(x, 255, title, {fontFamily: 'Arial', fontSize: '18px', fontStyle: 'bold', color,
-        backgroundColor: '#17212c', padding: {x: 12, y: 6}}).setOrigin(0.5).setDepth(30);
+        backgroundColor: '#17212c', padding: {x: 12, y: 6}}).setOrigin(0.5).setDepth(30).setVisible(showLaneLabels);
     }
     this.add.rectangle(470, 50, 290, 6, 0x414a56).setOrigin(0).setDepth(25);
     this.progressFill = this.add.rectangle(470, 50, 0, 6, 0x6ee7b7).setOrigin(0).setDepth(26);
@@ -638,7 +677,8 @@ class GameScene extends Phaser.Scene {
       const label = container.getData('choiceLabel') as Phaser.GameObjects.Text;
       if (label?.active) {
         label.setPosition(container.x, container.y - 80);
-        label.setText(this.rewardTitle(container.upgradeId) + '\n' +
+        label.setFontSize(this.mobileLayout ? 36 : 17);
+        label.setText(this.mobileLayout ? (container.upgradeId === 'add-troop' ? '+1 TROOP' : '') : this.rewardTitle(container.upgradeId) + '\n' +
           (container.upgradeId === 'add-troop' ? 'TROOP BARREL' : 'WEAPON BARREL'));
       }
       if (container.y > this.scale.height + 50) {
@@ -714,7 +754,7 @@ class GameScene extends Phaser.Scene {
       this.projectiles.add(projectile);
       projectile.damage = weapon.damage;
       projectile.splash = weapon.splash;
-      projectile.range = weapon.range;
+      projectile.range = weapon.range + (this.equippedWeapon === 'shotgun' ? 0 : this.scale.height - 900);
       projectile.setTint(weapon.color).setBlendMode(Phaser.BlendModes.ADD);
       if (weapon.splash) projectile.setDisplaySize(12, 30);
       else if (this.equippedWeapon === 'machine-gun') projectile.setDisplaySize(3 + weaponLevel(this.weaponLevels, this.equippedWeapon), 20 + weaponLevel(this.weaponLevels, this.equippedWeapon) * 4);
@@ -954,6 +994,7 @@ class GameScene extends Phaser.Scene {
       .setOrigin(0, 0.5).setDepth(30);
     this.bossBar = this.add.rectangle(300, 100, 460, 16, 0xffb74d)
       .setOrigin(0, 0.5).setDepth(31);
+    for (const item of [this.bossLabel, this.bossBar, this.bossBarBackground]) item.setVisible(!this.mobileLayout);
     // Arcade sprite/group callbacks receive the single sprite first.
     const overlap = this.physics.add.overlap(boss, this.projectiles, (_boss, object) => {
       const bullet = object as Projectile;
@@ -1050,9 +1091,9 @@ class GameScene extends Phaser.Scene {
       this.clearBossWarning();
       this.bossAttackLane = boss.attackLane;
       const bounds = laneBounds(boss.attackLane, this.scale.width);
-      this.bossLaneWarning = this.add.rectangle(bounds.center, 570, this.scale.width / 3, 660, 0xff593b, 0.18)
+      this.bossLaneWarning = this.add.rectangle(bounds.center, (240 + this.scale.height) / 2, this.scale.width / 3, this.scale.height - 240, 0xff593b, 0.18)
         .setStrokeStyle(4, 0xffdf8a).setDepth(1.9);
-      this.bossWarningText = this.add.text(bounds.center, 565, '', {
+      this.bossWarningText = this.add.text(bounds.center, this.player.y - 115, '', {
         fontFamily: 'Arial', fontSize: '28px', fontStyle: 'bold', color: '#ffffff',
         backgroundColor: '#682617', align: 'center', padding: { x: 8, y: 8 },
       }).setOrigin(0.5).setDepth(40);
@@ -1096,7 +1137,7 @@ class GameScene extends Phaser.Scene {
         this.showUpgradeNotification(WEAPONS[upgradeId].name.toUpperCase() + ' • LV ' + weaponLevel(this.weaponLevels, upgradeId),
           'Equipped for the whole squad • Level saved for this run');
         combatAudio.upgrade(weaponLevel(this.weaponLevels, upgradeId));
-        this.mobileHud?.hit(WEAPONS[upgradeId].name.toUpperCase() + ' LEVEL ' + weaponLevel(this.weaponLevels, upgradeId), this.time.now);
+        this.mobileHud?.hit(WEAPONS[upgradeId].name.toUpperCase() + ' Lv ' + weaponLevel(this.weaponLevels, upgradeId), this.time.now);
         break;
       case 'rapid-fire':
         this.weaponStats.fireRate =
@@ -1144,6 +1185,7 @@ class GameScene extends Phaser.Scene {
     title: string,
     description: string
   ) {
+    if (this.mobileLayout) { this.mobileHud?.hit(title, this.time.now); return; }
     const notification =
       this.add.text(
         this.scale.width / 2,
@@ -1284,7 +1326,9 @@ class GameScene extends Phaser.Scene {
   private pauseRun() {
     if (this.menuOpen || this.isGameOver || this.stageFinished) return;
     this.recordSurvivalBest();
-    const show = () => this.menu('PAUSED', this.runLabel + ' • ' + this.difficulty.toUpperCase(), [
+    const show = () => this.menu('PAUSED', this.runLabel + ' • ' + this.difficulty.toUpperCase() +
+      '\nScore: ' + this.score + ' • Best: ' + this.best.score +
+      '\n' + this.weaponStatsText.text + '\n\nDrag to move • Weapons fire automatically.\nBreak left barrels for weapons, right barrels for troops.', [
       { label: 'Resume [Esc]', run: () => this.leaveMenu() },
       { label: combatAudio.muted ? 'Sound: OFF' : 'Sound: ON', run: () => { combatAudio.toggle(); show(); } },
       { label: 'Restart run', run: () => this.startRun(this.endlessRound > 0) },
@@ -1396,12 +1440,22 @@ class GameScene extends Phaser.Scene {
 
 }
 
+function readBattlefieldHeight() {
+  if (typeof window === 'undefined') return 900;
+  const safeArea = window.getComputedStyle(document.body);
+  const width = window.innerWidth - parseFloat(safeArea.paddingLeft) - parseFloat(safeArea.paddingRight);
+  const height = window.innerHeight - parseFloat(safeArea.paddingTop) - parseFloat(safeArea.paddingBottom);
+  return battlefieldHeight(width, height, window.matchMedia('(pointer: coarse), (max-width: 600px)').matches);
+}
+const worldHeight = readBattlefieldHeight();
+if (typeof document !== 'undefined') document.documentElement.style.setProperty('--battlefield-ratio', String(800 / worldHeight));
+
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'app',
 
   width: 800,
-  height: 900,
+  height: worldHeight,
 
   backgroundColor: '#10131c',
 

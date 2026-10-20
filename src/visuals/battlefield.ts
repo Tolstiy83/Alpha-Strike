@@ -76,26 +76,27 @@ export function createBattlefieldTextures(scene: Phaser.Scene) {
 }
 
 export function drawDesertRoad(scene: Phaser.Scene, city = false, industrial = false) {
-  const g = scene.add.graphics().setDepth(-20);
-  g.fillStyle(industrial ? 0x537682 : city ? 0x859eab : 0xf0c579); g.fillRect(0, 0, 800, 900);
+  const height = scene.scale.height;
+  const g = scene.add.graphics().setDepth(-20).setName('battlefield-road');
+  g.fillStyle(industrial ? 0x537682 : city ? 0x859eab : 0xf0c579); g.fillRect(0, 0, 800, height);
   for (let i = 0; i < 65; i++) {
-    const x = (i * 137) % 800, y = (i * 193) % 900;
+    const x = (i * 137) % 800, y = (i * 193) % height;
     g.fillStyle(i % 2 ? 0xdba04e : 0xffe3a0, 0.45);
     g.fillEllipse(x, y, 26 + i % 24, 7);
   }
-  g.fillStyle(0x728e9d); g.fillPoints([new Phaser.Math.Vector2(115, 0),new Phaser.Math.Vector2(685, 0),new Phaser.Math.Vector2(800, 900),new Phaser.Math.Vector2(0, 900)],true);
-  g.fillStyle(0x354f68); g.fillPoints([new Phaser.Math.Vector2(125, 0),new Phaser.Math.Vector2(675, 0),new Phaser.Math.Vector2(785, 900),new Phaser.Math.Vector2(15, 900)],true);
-  const project = (x: number, y: number) => 400 + (x - 400) * (0.72 + y / 900 * 0.28);
+  g.fillStyle(0x728e9d); g.fillPoints([new Phaser.Math.Vector2(115, 0),new Phaser.Math.Vector2(685, 0),new Phaser.Math.Vector2(800, height),new Phaser.Math.Vector2(0, height)],true);
+  g.fillStyle(0x354f68); g.fillPoints([new Phaser.Math.Vector2(125, 0),new Phaser.Math.Vector2(675, 0),new Phaser.Math.Vector2(785, height),new Phaser.Math.Vector2(15, height)],true);
+  const project = (x: number, y: number) => 400 + (x - 400) * (0.72 + y / height * 0.28);
   for (const x of [65, 260, 540, 735]) {
     g.lineStyle(x === 65 || x === 735 ? 5 : 8, 0xb8d5df);
-    g.lineBetween(project(x, 0), 0, project(x, 900), 900);
-    g.lineStyle(2, 0x20252c); g.lineBetween(project(x,0)+5,0,project(x,900)+5,900);
+    g.lineBetween(project(x, 0), 0, project(x, height), height);
+    g.lineStyle(2, 0x20252c); g.lineBetween(project(x,0)+5,0,project(x,height)+5,height);
   }
-  for (let y = 20; y < 900; y += 95) {
+  for (let y = 20; y < height; y += 95) {
     g.fillStyle(0xffedb3,0.7); g.fillRect(398,y,4,30 + y / 60);
   }
   if (city && !industrial) {
-    for (let y = 30; y < 900; y += 120) {
+    for (let y = 30; y < height; y += 120) {
       for (const x of [0, 750]) {
         g.fillStyle(0x446f88); g.fillRect(x, y, 50, 90);
         g.fillStyle(0x173e5b); g.fillRect(x + 12, y + 12, 12, 20); g.fillRect(x + 30, y + 12, 12, 20);
@@ -104,7 +105,7 @@ export function drawDesertRoad(scene: Phaser.Scene, city = false, industrial = f
     }
   }
   if (industrial) {
-    for (let y = 25; y < 900; y += 145) {
+    for (let y = 25; y < height; y += 145) {
       for (const x of [0, 748]) {
         g.fillStyle(0x292e32); g.fillRect(x, y, 52, 110);
         g.fillStyle(0xb97c42); g.fillRect(x + 5, y + 5, 42, 78);
@@ -117,7 +118,7 @@ export function drawDesertRoad(scene: Phaser.Scene, city = false, industrial = f
         g.fillStyle(0x2b3339); g.fillCircle(x + 26, y + 30, 9);
       }
     }
-    g.lineStyle(7, 0x8b969c); g.lineBetween(110, 0, 20, 900); g.lineBetween(690, 0, 780, 900);
+    g.lineStyle(7, 0x8b969c); g.lineBetween(110, 0, 20, height); g.lineBetween(690, 0, 780, height);
   }
   for (let i = 0; i < (city ? 0 : 12); i++) {
     const y = 80 + i * 66, x = i % 2 ? 765 : 30;
@@ -125,5 +126,5 @@ export function drawDesertRoad(scene: Phaser.Scene, city = false, industrial = f
     g.lineBetween(x-8,y+8,x-8,y+17); g.lineBetween(x-8,y+17,x+8,y+17);
     g.lineBetween(x+8,y+17,x+8,y+3);
   }
-  scene.add.rectangle(400, 70, 800, 140, 0x101a24, 0.9).setDepth(-1);
+  scene.add.rectangle(400, 70, 800, 140, 0x101a24, 0.9).setDepth(-1).setName('desktop-hud-background');
 }

@@ -23,7 +23,7 @@ export function createTouchControls(options: {
   });
   const next = document.createElement('button'); next.textContent = 'Continue';
   next.onclick = options.next;
-  root.append(pause, pad, rewards, next); document.body.append(root);
+  root.append(pause, pad, rewards, next); (document.getElementById('app') ?? document.body).append(root);
   let pointer: number | undefined;
   let lastX = 0;
   let target = 0;

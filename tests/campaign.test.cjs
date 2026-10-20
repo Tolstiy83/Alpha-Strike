@@ -22,7 +22,7 @@ function load(file) {
   const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
-  vm.runInNewContext(js, { exports, console, require: id => id === 'phaser' ? Phaser :
+  vm.runInNewContext(js, { exports, console, document: { documentElement: { style: { setProperty() {} } } }, require: id => id === 'phaser' ? Phaser :
     id.endsWith('.css') ? {} : load(path.resolve(path.dirname(file), id + '.ts')) });
   return exports;
 }
@@ -389,13 +389,14 @@ test('touch follows fast swipes immediately without queued movement and preserve
 
 test('touch pad handles scaling, extra fingers, cancellation, bonuses, and cleanup', () => {
   const elements = [];
+  const app = { append(item) { this.child = item; } };
   const listeners = new Map();
   const document = { createElement() {
     const el = { children: [], classList: { add() {}, remove() {} }, append(...items) { this.children.push(...items); },
       setAttribute() {}, setPointerCapture(id) { this.captured = id; }, hasPointerCapture(id) { return this.captured === id; },
       releasePointerCapture() { this.captured = undefined; }, getBoundingClientRect() { return { width: 400 }; }, remove() { this.removed = true; } };
     elements.push(el); return el;
-  }, body: { append() {} } };
+  }, getElementById(id) { assert.equal(id, 'app'); return app; }, body: { append() {} } };
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'src/ui/touchControls.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -404,6 +405,7 @@ test('touch pad handles scaling, extra fingers, cancellation, bonuses, and clean
   const state = { blocked: false, choosing: false };
   const controls = exports.createTouchControls({ position: () => 400, move: x => target = x, state: () => state,
     pause: () => paused = true, bonus: value => state.selected = value, next: () => advanced = true, unlockAudio() {} });
+  assert.equal(app.child, elements[0]);
   const rootEl = elements[0]; const [pause, pad, rewards, next] = rootEl.children;
   const event = (id, x) => ({ pointerId: id, clientX: x, button: 0, preventDefault() {} });
   pad.onpointerdown(event(1, 100)); pad.onpointermove(event(1, 150)); assert.equal(target, 500);
@@ -503,4 +505,53 @@ test('balanced weapon roles and percentage damage rewards work across every weap
  }
  assert.equal(weaponProfile('machine-gun', {'machine-gun':2}).interval, 180);
  assert.equal(weaponProfile('rocket-launcher', {}).interval, 1250);
+});
+
+const { battlefieldHeight } = load('src/ui/battlefieldSize.ts');
+test('portrait battlefield uses available phone height with a longer approach and stable desktop size', () => {
+  assert.equal(battlefieldHeight(390, 844, true), 1600);
+  assert.equal(battlefieldHeight(430, 932, true), 1615);
+  assert.equal(battlefieldHeight(320, 568, true), 1260);
+  assert.equal(battlefieldHeight(844, 390, true), 900);
+  assert.equal(battlefieldHeight(390, 844, false), 900);
+  assert.equal(battlefieldHeight(320, 2000, true), 1800);
+  const extraDistance = battlefieldHeight(390, 844, true) - 900;
+  assert.ok(extraDistance / 70 > 3); // More than three extra seconds at 70 units/second.
+});
+
+test('392 by 852 portrait fits the HUD and long road without stretching, including safe areas', () => {
+  for (const inset of [0, 93]) {
+    const availableHeight = 852 - inset;
+    const height = battlefieldHeight(392, availableHeight, true);
+    const scale = Math.min(392 / 800, (availableHeight - 64) / height);
+    assert.ok(800 * scale >= 391);
+    assert.ok(height * scale + 64 <= availableHeight + 0.01);
+    assert.ok(height > 1200);
+  }
+});
+
+test('resizing a short battlefield moves the squad down and redraws the full road', () => {
+  const art = load('src/visuals/battlefield.ts');
+  const original = art.drawDesertRoad;
+  let redrawn = 0;
+  art.drawDesertRoad = () => redrawn++;
+  try {
+    const scene = new GameScene();
+    const actor = y => { const a = { x: 400, y }; a.body = { reset(x, nextY) { a.x = x; a.y = nextY; } }; return a; };
+    const troop = actor(716);
+    scene.player = actor(680);
+    scene.troopSystem = { getTroops: () => [troop] };
+    scene.scale = { height: 900, resize(w, h) { assert.equal(w, 800); this.height = h; } };
+    scene.physics = { world: { setBounds(x, y, w, h) { assert.equal(h, 1608); } } };
+    scene.cameras = { main: { setSize(w, h) { assert.equal(h, 1608); } } };
+    let destroyed = 0;
+    scene.children = { getByName: () => ({ destroy() { destroyed++; } }) };
+    scene.resizeBattlefield(1608);
+    assert.equal(scene.player.y, 1388);
+    assert.equal(troop.y, 1424);
+    assert.equal(redrawn, 1);
+    assert.equal(destroyed, 2);
+    scene.resizeBattlefield(1608);
+    assert.equal(redrawn, 1);
+  } finally { art.drawDesertRoad = original; }
 });
