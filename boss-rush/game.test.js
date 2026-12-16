@@ -16,7 +16,8 @@ test("a moving player can finish all five sectors", () => {
       tick(g, 1 / 30);
       g.events.length = 0;
     }
-    assert.ok(g.time > 35);
+    assert.equal(g.wave, 5);
+    assert.ok(g.time > 32 && g.boss?.hp <= 0);
     assert.equal(g.phase, stage === 4 ? "won" : "clear");
     advance(g, 0);
   }
@@ -170,4 +171,24 @@ test("sector rewards pay new kills and purchases respect limits", () => {
   p.coins = 500;
   buy(p, items[2]);
   assert.equal(buy(p, items[2]), false);
+});
+
+test("operations rotate, skip waves or wrap sectors", () => {
+  const daily = create(0.73, "daily", 11);
+  assert.equal(daily.difficulty, 1);
+  assert.equal(daily.stage, 1);
+  const b = create(1, "boss");
+  tick(b, 0.01);
+  assert.ok(b.boss);
+  assert.equal(b.units.filter((u) => u.enemy).length, 1);
+  b.phase = "clear";
+  advance(b, 1);
+  tick(b, 0.01);
+  assert.ok(b.boss);
+  const e = create(1, "endless");
+  e.stage = 4;
+  e.phase = "clear";
+  advance(e, 1);
+  assert.equal(e.stage, 0);
+  assert.ok(e.difficulty > 1);
 });

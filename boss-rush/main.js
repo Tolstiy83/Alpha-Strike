@@ -142,17 +142,34 @@ function resume() {
   $("toast").textContent = "";
   notice = 0;
 }
-function start() {
+function modes() {
+  show(
+    "Operations",
+    "Daily resets at midnight UTC. Everyone gets the same gear and difficulty.",
+    [
+      ["Endless survival", () => start("endless")],
+      ["Bosses only", () => start("boss")],
+      [
+        "Daily · " + new Date().toISOString().slice(5, 10),
+        () => start("daily"),
+      ],
+      ["Back", home],
+    ],
+  );
+}
+function start(mode) {
   if (window.AudioContext) {
     audio ??= new AudioContext();
     audio.resume();
   }
-  g = create([0.73, 1, 1.35][difficulty]);
-  g.power += profile.power * 0.05;
-  g.n += profile.ally;
-  g.gun = g.levels[1] = profile.mg;
+  g = create([0.73, 1, 1.35][difficulty], mode);
+  if (mode !== "daily") {
+    g.power += profile.power * 0.05;
+    g.n += profile.ally;
+    g.gun = g.levels[1] = profile.mg;
+  }
   resume();
-  g.events.push(["msg", stages[0][0]]);
+  g.events.push(["msg", stages[g.stage][0]]);
 }
 function toggle() {
   muted = !muted;
@@ -168,7 +185,8 @@ function home() {
     "Boss Rush",
     "Drag to move · Auto-fire\nLeft for gear • Center for hordes\nRight for recruits\nDodge red zones and charge abilities.",
     [
-      ["Start campaign", start],
+      ["Start campaign", () => start("campaign")],
+      ["More modes", modes],
       ["Armory · " + profile.coins + " coins", shop],
       [
         "Difficulty · " + names[difficulty],
@@ -192,7 +210,7 @@ function pause() {
     [
       ["Resume", resume],
       [soundLabel(), toggle],
-      ["Restart", start],
+      ["Restart", () => start(g.mode)],
       ["Main menu", home],
     ],
   );
@@ -206,7 +224,7 @@ function result() {
       "Sector clear",
       reward +
         "Next · " +
-        stages[g.stage + 1][0] +
+        stages[(g.stage + 1) % 5][0] +
         "\nRecover 25 HP and choose a bonus.",
       ["+25% damage", "+25% fire rate", "+3 squad"].map((v, i) => [
         v,
@@ -222,7 +240,7 @@ function result() {
       screen === "won" ? "Victory" : "Overrun",
       reward + stages[g.stage][0] + " · " + g.kills + " kills",
       [
-        ["Try again", start],
+        ["Try again", () => start(g.mode)],
         ["Main menu", home],
       ],
     );
@@ -288,7 +306,10 @@ function hud() {
           " · " +
           Math.max(0, Math.ceil(b.hp)) +
           " HP"
-      : stages[g.stage][0] + "  /  " + g.wave + " of 5",
+      : (g.mode === "endless" ? "Round " + g.round : stages[g.stage][0]) +
+          "  /  " +
+          g.wave +
+          " of 5",
   );
   $("wave").style.background = b
     ? "linear-gradient(90deg,#a61936 " +

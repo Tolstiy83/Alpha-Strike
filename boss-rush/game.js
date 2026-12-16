@@ -18,8 +18,15 @@ function upgrade(g) {
   g.events.push(["msg", gunLabel(g)]);
 }
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-export function create(difficulty = 1) {
-  return {
+export function create(
+  difficulty = 1,
+  mode = "campaign",
+  day = Math.floor(Date.now() / 86400000),
+) {
+  const g = {
+    mode,
+    day,
+    round: 1,
     difficulty,
     stage: 0,
     hp: 100,
@@ -52,6 +59,19 @@ export function create(difficulty = 1) {
     snipe: 0,
     repair: 0,
   };
+  if (mode === "daily") {
+    g.stage = day % 5;
+    g.difficulty = 1;
+    g.n = 3 + g.stage;
+    g.gun = 1 + (day % 3);
+    g.levels[g.gun] = 2;
+  }
+  if (mode === "boss") {
+    g.time = 33;
+    g.wave = g.drop = 5;
+    g.n = 5;
+  }
+  return g;
 }
 export function advance(g, choice) {
   if (g.phase !== "clear") return;
@@ -63,7 +83,8 @@ export function advance(g, choice) {
     chain: 0,
     lastKill: -10,
     shield: 0,
-    stage: g.stage + 1,
+    stage: (g.stage + 1) % 5,
+    round: g.round + 1,
     time: 0,
     phase: "play",
     wave: 0,
@@ -73,6 +94,15 @@ export function advance(g, choice) {
     hp: Math.min(100, g.hp + 25),
     boost: 0,
   });
+  if (g.mode === "boss") {
+    g.time = 33;
+    g.wave = g.drop = 5;
+  }
+  if (g.mode === "endless") {
+    g.difficulty *= g.stage === 0 ? 1.45 : 1.08;
+    g.rate = Math.min(3, g.rate);
+    g.power = Math.min(4, g.power);
+  }
 }
 function hit(g, u, d, airstrike = false) {
   if (u.hp <= 0) return;
@@ -166,7 +196,11 @@ export function tick(g, dt) {
   if (g.phase !== "play") return;
   if (g.boss?.hp <= 0) {
     g.boss.finish = (g.boss.finish ?? 0) + dt;
-    if (g.boss.finish >= 1.05) g.phase = g.stage === 4 ? "won" : "clear";
+    if (g.boss.finish >= 1.05)
+      g.phase =
+        g.mode === "daily" || (g.stage === 4 && g.mode !== "endless")
+          ? "won"
+          : "clear";
     return;
   }
   g.time += dt;
@@ -181,7 +215,9 @@ export function tick(g, dt) {
   if (!g.boss && g.time < 32 && g.time > [4, 10, 16, 22][g.extra]) {
     const type = ["truck", "cache", "cage", "truck"][g.extra++];
     spawn(g, type, type === "truck" ? 3 : -3, 20, 4, 2.05, false).reward =
-      Math.floor(Math.random() * 3);
+      g.mode === "daily"
+        ? Math.floor(g.day / 3) % 3
+        : Math.floor(Math.random() * 3);
     if (type === "cage") {
       spawn(g, "elite", 0, 24, 24 + g.stage * 8, 1.8);
       g.events.push(["msg", "Heavy incoming"]);
