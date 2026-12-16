@@ -204,6 +204,23 @@ function monster(u, t, boss, time) {
     );
     if (!stage && windup)
       draw(enemies[2], x, mid, size, size, 0xffffff, windup);
+    if (u.armor > 0) {
+      for (const side of [-1, 1])
+        draw(
+          null,
+          x + side * 0.24 * size,
+          mid,
+          0.14 * size,
+          12,
+          0x8ecae6,
+          0.9,
+          side * 0.3,
+        );
+    } else if (u.exposed > 0) {
+      light(x, mid, 90, 0xff3208);
+      light(x, mid, 38 + 8 * Math.sin(t * 16), 0xfffa80);
+    }
+    if (u.rage) light(x, mid, size * 1.25, 0xff1720, 0.35);
     if (windup)
       light(x, mid, size, 0xff4a1a, windup * (0.28 + 0.13 * Math.sin(14 * t)));
     return;

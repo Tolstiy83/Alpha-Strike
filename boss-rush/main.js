@@ -71,6 +71,7 @@ function sound(events, dt) {
       $("toast").textContent = x;
       tone(430, 1200, 0.3);
     }
+    if (e === "bossRoar") tone(170, 28, 0.95, 0.12, "sawtooth");
     if (e === "boss") {
       landing = 0.6;
       tone(260, 32, 1.8, 0.15, "sawtooth");
@@ -235,7 +236,17 @@ function hud() {
   label(
     "wave",
     b
-      ? (b.hp <= 0 ? "DEFEATED" : b.warn ? "MOVE!" : stages[g.stage][1]) +
+      ? (b.hp <= 0
+          ? "DEFEATED"
+          : b.warn
+            ? "MOVE!"
+            : b.armor > 0
+              ? "Armor " + Math.ceil(b.armor)
+              : b.exposed > 0
+                ? "Core ×2"
+                : b.rage
+                  ? "Enraged"
+                  : stages[g.stage][1]) +
           " · " +
           Math.max(0, Math.ceil(b.hp)) +
           " HP"

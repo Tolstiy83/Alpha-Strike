@@ -76,7 +76,17 @@ export function advance(g, choice) {
 }
 function hit(g, u, d, airstrike = false) {
   if (u.hp <= 0) return;
-  u.hp -= u === g.boss && !airstrike ? Math.min(d, u.max * 0.035) : d;
+  if (u === g.boss) {
+    if (u.armor > 0) {
+      const absorbed = Math.min(d, u.armor);
+      u.armor -= absorbed;
+      d -= absorbed;
+      if (!u.armor)
+        g.events.push(["msg", "Armor shattered"], ["burst", 0, u.z, "boss"]);
+    }
+    if (!airstrike) d = Math.min(d * (u.exposed > 0 ? 2 : 1), u.max * 0.035);
+  }
+  u.hp -= d;
   u.hitAt = g.time;
   g.events.push(["hit", u.x, u.z]);
   if (u.hp > 0) return;
@@ -241,6 +251,11 @@ export function tick(g, dt) {
   }
   if (!g.boss && g.time > 32 && !g.units.some((u) => u.enemy && u.hp > 0)) {
     g.boss = spawn(g, "boss", 0, 23, 225 + s * 200, 1.35);
+    Object.assign(g.boss, {
+      armor: Math.ceil(g.boss.max * 0.1),
+      exposed: 0,
+      turn: 0,
+    });
     // Stagger the boss pickups by distance so both lanes stay available during the approach.
     const reward = 1 + ((s + 2) % 3);
     spawn(g, "gold", -3, 12, 6 + g.levels[reward] * 3, 1.2, false).reward =
@@ -251,20 +266,28 @@ export function tick(g, dt) {
   for (const u of g.units) {
     if (u.hp <= 0) continue;
     if (u === g.boss) {
-      u.z = Math.max(5, u.z - dt * u.speed);
+      if (!u.rage && u.hp <= u.max / 2) {
+        u.rage = true;
+        g.events.push(["msg", "Enraged"], ["bossRoar"]);
+      }
+      u.exposed -= dt;
+      u.z = Math.max(5, u.z - dt * u.speed * (u.rage ? 2 : 1));
       if (u.z < 22) {
-        u.cool = (u.cool ?? 0.3) - dt * (u.hp < u.max / 2 ? 1.35 : 1);
+        u.cool = (u.cool ?? 0.3) - dt * (u.rage && !u.warn ? 1.45 : 1);
         if (u.cool <= 0) {
           if (!u.warn) {
             u.warn = true;
             u.cool = 1.55;
-            u.zones = [
-              [g.x],
-              [g.x - 1.25, g.x + 1.25],
-              [0, 3 * Math.sign(g.x || 1)],
-              [-3, 3],
-              [g.x, g.x > 0 ? -2 : 2],
-            ][s];
+            u.zones =
+              u.turn++ % 2
+                ? [g.x]
+                : [
+                    [g.x],
+                    [g.x - 1.25, g.x + 1.25],
+                    [0, 3 * Math.sign(g.x || 1)],
+                    [-3, 3],
+                    [g.x, g.x > 0 ? -2 : 2],
+                  ][s];
             g.events.push(["warn"]);
           } else {
             if (
@@ -275,7 +298,9 @@ export function tick(g, dt) {
               hurt(g, 35);
             for (const x of u.zones) g.events.push(["burst", x, 0, "boss"]);
             u.warn = false;
+            u.exposed = 1.35;
             u.cool = 2.1;
+            if (u.rage) u.z = Math.max(5, u.z - 3);
           }
         }
       }

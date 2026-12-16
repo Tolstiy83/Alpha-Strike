@@ -132,3 +132,27 @@ test("sniper selects highest health while drone targets nearest", () => {
     [2, 3],
   );
 });
+
+test("boss armor absorbs fire and rage preserves active dodge time", () => {
+  const g = create();
+  Object.assign(g, { time: 33, wave: 5, drop: 5 });
+  tick(g, 0.01);
+  const b = g.boss;
+  assert.equal(b.hp, b.max);
+  assert.ok(b.armor < Math.ceil(b.max * 0.1));
+  Object.assign(b, {
+    armor: 0,
+    hp: 90,
+    z: 10,
+    warn: true,
+    cool: 1,
+    zones: [0],
+  });
+  tick(g, 0.5);
+  assert.equal(b.cool, 0.5);
+  assert.ok(b.rage);
+  g.target = 3;
+  tick(g, 0.55);
+  assert.ok(b.exposed > 0);
+  assert.equal(g.n, 2);
+});
