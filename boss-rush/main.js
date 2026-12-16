@@ -1,3 +1,33 @@
+import { items, loadProfile, save, buy, settle } from "./profile.js";
+const profile = loadProfile();
+let stored = save(profile);
+function shop() {
+  show(
+    "Armory",
+    profile.coins +
+      " coins · Permanent upgrades" +
+      (stored ? "" : "\nStorage unavailable · session only"),
+    [
+      ...items.map((item) => {
+        const [id, name, cost, max] = item;
+        return [
+          name +
+            " · " +
+            profile[id] +
+            "/" +
+            max +
+            (profile[id] < max ? " · " + cost : ""),
+          () => {
+            if (buy(profile, item)) stored = save(profile);
+            shop();
+          },
+          profile[id] >= max || profile.coins < cost,
+        ];
+      }),
+      ["Back", home],
+    ],
+  );
+}
 import {
   create,
   tick,
@@ -97,10 +127,11 @@ function show(title, body, actions) {
     title +
     "</h1><p></p>";
   panel.querySelector("p").textContent = body;
-  for (const [label, fn] of actions) {
+  for (const [label, fn, disabled] of actions) {
     const b = document.createElement("button");
     b.textContent = label;
     b.onclick = fn;
+    b.disabled = !!disabled;
     panel.append(b);
   }
   menu.replaceChildren(panel);
@@ -117,6 +148,9 @@ function start() {
     audio.resume();
   }
   g = create([0.73, 1, 1.35][difficulty]);
+  g.power += profile.power * 0.05;
+  g.n += profile.ally;
+  g.gun = g.levels[1] = profile.mg;
   resume();
   g.events.push(["msg", stages[0][0]]);
 }
@@ -135,6 +169,7 @@ function home() {
     "Drag to move · Auto-fire\nLeft for gear • Center for hordes\nRight for recruits\nDodge red zones and charge abilities.",
     [
       ["Start campaign", start],
+      ["Armory · " + profile.coins + " coins", shop],
       [
         "Difficulty · " + names[difficulty],
         () => {
@@ -164,10 +199,13 @@ function pause() {
 }
 function result() {
   screen = g.phase;
+  const reward = "+" + settle(profile, g) + " coins · ";
+  stored = save(profile);
   if (screen === "clear")
     show(
       "Sector clear",
-      "Next · " +
+      reward +
+        "Next · " +
         stages[g.stage + 1][0] +
         "\nRecover 25 HP and choose a bonus.",
       ["+25% damage", "+25% fire rate", "+3 squad"].map((v, i) => [
@@ -182,7 +220,7 @@ function result() {
   else
     show(
       screen === "won" ? "Victory" : "Overrun",
-      stages[g.stage][0] + " · " + g.kills + " kills",
+      reward + stages[g.stage][0] + " · " + g.kills + " kills",
       [
         ["Try again", start],
         ["Main menu", home],

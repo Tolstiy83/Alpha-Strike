@@ -156,3 +156,18 @@ test("boss armor absorbs fire and rage preserves active dodge time", () => {
   assert.ok(b.exposed > 0);
   assert.equal(g.n, 2);
 });
+
+import { items, loadProfile, buy, settle } from "./profile.js";
+test("sector rewards pay new kills and purchases respect limits", () => {
+  const p = loadProfile(),
+    g = { kills: 20, phase: "clear" };
+  settle(p, g);
+  assert.equal(buy(p, items[0]), true);
+  assert.equal(buy(p, items[0]), false);
+  g.phase = "lost";
+  g.kills = 22;
+  assert.equal(settle(p, g), 2);
+  p.coins = 500;
+  buy(p, items[2]);
+  assert.equal(buy(p, items[2]), false);
+});
