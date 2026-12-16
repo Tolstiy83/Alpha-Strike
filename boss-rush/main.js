@@ -167,6 +167,7 @@ function show(title, body, actions) {
     b.disabled = !!disabled;
     panel.append(b);
   }
+  panel.classList.toggle("hub", title === "Boss Rush");
   menu.replaceChildren(panel);
 }
 function resume() {
@@ -196,7 +197,7 @@ function start(mode) {
     audio ??= new AudioContext();
     audio.resume();
   }
-  g = create([0.73, 1, 1.35][difficulty], mode);
+  g = create([0.68, 1, 1.42][difficulty], mode);
   if (mode !== "daily") {
     g.power += profile.power * 0.05;
     g.n += profile.ally;
@@ -210,6 +211,35 @@ function toggle() {
   screen === "home" ? home() : pause();
 }
 const soundLabel = () => (muted ? "Sound off" : "Sound on");
+function records() {
+  const p = profile;
+  const badges = [
+    ["First breach", p.bosses >= 1, "Beat a boss"],
+    ["Horde breaker", p.kills >= 500, "500 kills"],
+    ["Survivor", p.best >= 6, "Endless round 6"],
+    ["Veteran", p.wins > 0, "Win a campaign or gauntlet"],
+    ["On duty", p.daily > 0, "Win a daily"],
+  ];
+  show(
+    "Records",
+    p.runs +
+      " runs · " +
+      p.wins +
+      " campaign & gauntlet wins\n" +
+      p.kills +
+      " kills · " +
+      p.bosses +
+      " bosses\nBest endless round " +
+      p.best +
+      "\n\n" +
+      badges
+        .map(([name, done, goal]) => (done ? "★ " + name : "◇ " + goal))
+        .join("\n") +
+      "\n\nDaily " +
+      (p.daily === Math.floor(Date.now() / 86400000) ? "complete" : "open"),
+    [["Back", home]],
+  );
+}
 function home() {
   screen = "home";
   g = create();
@@ -217,10 +247,11 @@ function home() {
   for (const u of g.units) u.z -= 11;
   show(
     "Boss Rush",
-    "Drag to move · Auto-fire\nLeft for gear • Center for hordes\nRight for recruits\nDodge red zones and charge abilities.",
+    "Drag to move · Auto-fire\nGear left · Horde center · Recruits right\nDodge the red zones.",
     [
       ["Start campaign", () => start("campaign")],
       ["More modes", modes],
+      ["Records", records],
       ["Armory · " + profile.coins + " coins", shop],
       [
         "Difficulty · " + names[difficulty],

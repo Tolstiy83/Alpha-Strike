@@ -5,7 +5,18 @@ export const items = [
   ["mg", "Start with MG", 240, 1],
 ];
 export function loadProfile() {
-  const p = { coins: 0, power: 0, ally: 0, mg: 0 };
+  const p = {
+    kills: 0,
+    bosses: 0,
+    runs: 0,
+    wins: 0,
+    daily: 0,
+    best: 0,
+    coins: 0,
+    power: 0,
+    ally: 0,
+    mg: 0,
+  };
   try {
     const data = JSON.parse(localStorage.getItem(key));
     for (const k in p)
@@ -35,6 +46,14 @@ export function settle(p, g) {
   const kills = g.kills - (g.paid ?? 0);
   g.paid = g.kills;
   const coins = kills + (g.phase === "lost" ? 0 : 40);
+  p.kills += kills;
+  if (g.phase !== "lost") p.bosses++;
+  if (g.phase !== "clear") p.runs++;
+  if (g.phase === "won") {
+    if (g.mode === "daily") p.daily = g.day;
+    else p.wins++;
+  }
+  if (g.mode === "endless") p.best = Math.max(p.best, g.round);
   p.coins += coins;
   return coins;
 }

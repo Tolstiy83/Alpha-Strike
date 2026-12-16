@@ -272,3 +272,61 @@ footer button:enabled {
   box-shadow: 0 0 10px #e82128;
   text-shadow: 0 2px 3px black;
 }
+
+#menu {
+  background: linear-gradient(180deg, #020f2166, #030b19e8);
+  touch-action: pan-y;
+}
+main:has(#menu:not([hidden])) {
+  touch-action: pan-y;
+}
+main:has(#menu:not([hidden])) :is(header, footer, #wave, #toast, #tags) {
+  visibility: hidden;
+}
+article {
+  background: linear-gradient(155deg, #123854f7, #061326fa 48%);
+  border-top: 3px solid #5de3ff;
+  padding: clamp(14px, 4vw, 24px);
+  box-shadow:
+    0 18px 64px #000b,
+    inset 0 1px 24px #1ebcff14;
+}
+.hub {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.hub :is(h1, small, p, button:first-of-type, button:nth-of-type(4)) {
+  grid-column: 1/-1;
+}
+.hub > * {
+  margin: 0;
+}
+.hub h1 {
+  font-size: clamp(36px, 12vw, 53px);
+  text-shadow:
+    0 4px #157497,
+    0 8px 24px #00baff77;
+}
+.hub p {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.hub button {
+  margin: 0;
+  font-size: 15px;
+}
+.hub button:first-of-type {
+  min-height: 56px;
+  font-size: 21px;
+  background: linear-gradient(#ffe284, #ff9a24);
+  margin-bottom: 4px;
+}
+article button:disabled {
+  opacity: 0.52;
+  cursor: default;
+  box-shadow: none;
+}
+article button:focus-visible {
+  outline: 3px solid white;
+}

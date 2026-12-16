@@ -192,3 +192,17 @@ test("operations rotate, skip waves or wrap sectors", () => {
   assert.equal(e.stage, 0);
   assert.ok(e.difficulty > 1);
 });
+
+test("lifetime stats count sectors once and keep the endless record", () => {
+  const p = loadProfile(),
+    g = { mode: "endless", phase: "clear", round: 5, kills: 30 };
+  settle(p, g);
+  g.phase = "lost";
+  g.round++;
+  g.kills++;
+  settle(p, g);
+  assert.deepEqual([p.kills, p.runs, p.best, p.bosses], [31, 1, 6, 1]);
+  settle(p, { phase: "won", mode: "daily", kills: 1, day: 42 });
+  assert.equal(p.daily, 42);
+  assert.equal(p.wins, 0);
+});
