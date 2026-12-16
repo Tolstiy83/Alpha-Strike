@@ -44,6 +44,12 @@ function sound(events, dt) {
     if (g.boss) tone(n * 3, n * 2, 0.21, 0.016, "sawtooth");
   }
   for (const [e, x, z, w] of events) {
+    if (e === "burst" && w === "boss") {
+      tone(120, 23, 0.9, 0.19);
+      tone(49, 22, 0.7, 0.085, "sawtooth");
+    }
+    if (e === "burst" && g.boss?.hp <= 0 && z > 0 && w === "boss")
+      tone(220, 880, 0.95, 0.09, "triangle");
     if (e === "shot")
       tone(
         [620, 380, 220, 115][w],
@@ -221,7 +227,7 @@ function hud() {
   label(
     "wave",
     b
-      ? (b.warn ? "MOVE!" : stages[g.stage][1]) +
+      ? (b.hp <= 0 ? "DEFEATED" : b.warn ? "MOVE!" : stages[g.stage][1]) +
           " · " +
           Math.max(0, Math.ceil(b.hp)) +
           " HP"

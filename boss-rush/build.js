@@ -3,8 +3,36 @@ import { build } from "vite";
 const history = fs.existsSync("build-history.json")
   ? JSON.parse(fs.readFileSync("build-history.json"))
   : [];
-const version = "2.0." + history.length;
-await build({ base: "./", define: { __VERSION__: JSON.stringify(version) } });
+const previous = history.at(-1).version.split(".").map(Number);
+const version = process.argv.includes("--minor")
+  ? `2.${previous[1] + 1}.0`
+  : `2.${previous[1]}.${previous[2] + 1}`;
+const options = {
+  base: "./",
+  define: { __VERSION__: JSON.stringify(version) },
+};
+await build(options);
+const { output } = await build({
+  ...options,
+  build: { write: false, assetsInlineLimit: () => true },
+});
+const code = output.find((x) => x.isEntry).code;
+const css = output.find((x) => x.fileName.endsWith(".css")).source;
+const html = output
+  .find((x) => x.fileName === "index.html")
+  .source.replace(/<script [^>]*><\/script>/, "")
+  .replace(/<link [^>]*stylesheet[^>]*>/, () => "<style>" + css + "</style>")
+  .replace(
+    "</html>",
+    () =>
+      '<script type="module">' +
+      code.replaceAll("</script", "<\\/script") +
+      "</script></html>",
+  );
+if (!html.includes("data:image/webp") || !html.includes(code.slice(0, 40)))
+  throw Error("Offline bundle incomplete");
+fs.mkdirSync("offline", { recursive: true });
+fs.writeFileSync("offline/Boss-Rush-" + version + ".html", html);
 const entry = { version, builtAt: new Date().toISOString() };
 fs.writeFileSync("dist/version.json", JSON.stringify(entry));
 fs.writeFileSync(

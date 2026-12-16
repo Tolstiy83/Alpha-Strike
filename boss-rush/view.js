@@ -174,7 +174,7 @@ function gait(u, t) {
   if (u.type === "grunt") return strides[Math.floor(cycle * 8) % 8];
   return specials[(u.type === "tank" ? 4 : 0) + (Math.floor(cycle * 4) % 4)];
 }
-function monster(u, t, boss) {
+function monster(u, t, boss, time) {
   const x = lane(u.x, u.z),
     step = Math.sin(
       t * (boss ? 5 : u.type === "runner" ? 16 : 9) + u.x * 13 + u.z,
@@ -214,7 +214,10 @@ function monster(u, t, boss) {
   draw(
     gait(u, t),
     x + step * 1.6,
-    y - size * 0.45 - Math.abs(step) * 2,
+    y -
+      size * 0.45 -
+      Math.abs(step) * 2 -
+      7 * Math.max(0, 1 - (time - (u.hitAt ?? -1)) / 0.18),
     size,
     size,
     0xffffff,
@@ -288,6 +291,13 @@ export function render(g, dt, events) {
   recoil = Math.max(0, recoil - dt * 7);
   impact = Math.max(0, impact - dt * 4);
 
+  const finish = g.boss?.finish ?? 0;
+  camera.zoom = reduced.matches
+    ? 1
+    : 1 +
+      0.075 * Math.sin(Math.PI * intro) +
+      0.11 * Math.sin(Math.PI * Math.min(1, finish));
+  camera.updateProjectionMatrix();
   camera.position.y = reduced.matches ? 0 : impact * 4 * Math.sin(t * 80);
   camera.position.x = reduced.matches ? 0 : impact * 2 * Math.sin(t * 54);
   if (stage === 0 || stage === 3 || stage === 2)
@@ -307,11 +317,26 @@ export function render(g, dt, events) {
         -0.12,
       );
     }
-  if (g.boss?.warn) warning(g.boss, stage);
+  if (!finish && g.boss?.warn) warning(g.boss, stage);
+  if (finish > 0) {
+    const y = clamp(road(g.boss.z) + 80, 395, 518);
+    const p = Math.min(1, finish);
+    draw(
+      stage ? bosses[stage - 1] : charge[2],
+      200,
+      y - 120 + 65 * p * p,
+      260,
+      260,
+      0xffffff,
+      1 - p * p,
+      -p * 0.55,
+    );
+    light(200, y - 80, 380, 0xff8345, Math.sin(p * Math.PI));
+  }
   let count = 0;
   for (const u of [...g.units].sort((a, b) => b.z - a.z)) {
     if (u.hp <= 0) continue;
-    if (u.enemy) monster(u, t, u === g.boss);
+    if (u.enemy) monster(u, t, u === g.boss, g.time);
   }
   for (const u of g.units) if (!u.enemy && u.hp > 0) barrel(u, count++);
   for (let i = count; i < tags.length; i++) tags[i].hidden = true;
@@ -381,8 +406,11 @@ export function render(g, dt, events) {
         });
       }
       burst(X, Y, e === "hit" ? 4 : 8);
-      if (e === "burst" && type === "boss")
+      if (e === "burst" && type === "boss") {
         fx.push({ blast: true, x: X, y: Y, life: 0.42 });
+        for (let j = -2; j <= 2; j++)
+          fx.push({ smoke: true, x: X, y: Y, vx: j * 26, life: 0.8 });
+      }
     }
     if (e === "air")
       for (let j = 0; j < 7; j++)
@@ -390,7 +418,7 @@ export function render(g, dt, events) {
   }
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
-    f.life -= dt;
+    f.life -= dt * (finish > 0 ? 0.42 : 1);
     if (f.life <= 0) {
       fx.splice(i, 1);
       continue;
@@ -406,6 +434,17 @@ export function render(g, dt, events) {
         0xffaa88,
         1 - p,
         f.dir * p * 1.3,
+      );
+    } else if (f.smoke) {
+      const a = 1 - f.life / 0.8;
+      draw(
+        soft,
+        f.x + f.vx * a,
+        f.y - a * 64,
+        25 + a * 87,
+        34 + a * 67,
+        0x272636,
+        0.68 * (1 - a),
       );
     } else if (f.blast) {
       const p = 1 - f.life / 0.42;

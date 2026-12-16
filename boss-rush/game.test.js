@@ -47,3 +47,15 @@ test("boss approach offers staggered pickups without spawning extra attackers", 
     green = g.units.find((u) => u.type === "green");
   assert.ok(gold.x < 0 && green.x > 0 && gold.z < green.z);
 });
+
+test("a defeated boss cannot attack during its exit", () => {
+  const g = create();
+  Object.assign(g, { time: 33, wave: 5, drop: 5 });
+  tick(g, 0.01);
+  Object.assign(g.boss, { hp: 0, warn: true, cool: 0, zones: [0] });
+  tick(g, 0.5);
+  assert.equal(g.phase, "play");
+  assert.equal(g.n, 2);
+  tick(g, 0.6);
+  assert.equal(g.phase, "clear");
+});

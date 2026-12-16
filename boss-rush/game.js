@@ -54,6 +54,7 @@ export function advance(g, choice) {
 function hit(g, u, d, airstrike = false) {
   if (u.hp <= 0) return;
   u.hp -= u === g.boss && !airstrike ? Math.min(d, u.max * 0.035) : d;
+  u.hitAt = g.time;
   g.events.push(["hit", u.x, u.z]);
   if (u.hp > 0) return;
   g.events.push(["burst", u.x, u.z, u.type]);
@@ -103,6 +104,11 @@ function spawn(g, type, x, z, hp, speed, enemy = true) {
 }
 export function tick(g, dt) {
   if (g.phase !== "play") return;
+  if (g.boss?.hp <= 0) {
+    g.boss.finish = (g.boss.finish ?? 0) + dt;
+    if (g.boss.finish >= 1.05) g.phase = g.stage === 4 ? "won" : "clear";
+    return;
+  }
   g.time += dt;
   g.guard -= dt;
   g.boost -= dt;
@@ -193,10 +199,6 @@ export function tick(g, dt) {
   }
   g.units = g.units.filter((u) => u.hp > 0);
   if (g.phase !== "play") return;
-  if (g.boss?.hp <= 0) {
-    g.phase = s === 4 ? "won" : "clear";
-    return;
-  }
   const side = Math.abs(g.x) > 2;
   const targets = g.units
     .filter((u) => (side ? !u.enemy && u.x * g.x > 0 : u.enemy))

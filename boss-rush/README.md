@@ -8,3 +8,5 @@ Drag anywhere on the road or use A/D or arrow keys. Aim down a side lane to brea
 This standalone campaign has five sectors. No account, saved run, or original-game save migration.
 
 The fixed portrait view uses layered WebP artwork rendered in Three.js. Each boss approach offers a left equipment barrel and a right recruitment barrel.
+
+Run `npm run build` for a patch release or `npm run build -- --minor` for the next feature release. Each also creates a self-contained game in `offline/`.
