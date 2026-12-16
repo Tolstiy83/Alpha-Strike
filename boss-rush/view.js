@@ -186,7 +186,10 @@ function monster(u, t, boss, time) {
     const size = clamp(320 - u.z * 3, 246, 296);
     const frame = charge[Math.floor(t * 9) % 8];
     const windup = u.warn ? clamp((1.55 - u.cool) * 5, 0, 1) : 0;
-    const rise = windup * 14 - slam * 23;
+    const rise =
+      windup * 14 -
+      slam * 23 +
+      (reduced.matches ? 0 : 4 * Math.sin(t * (u.rage ? 6 : 3)));
     const mid = y - size * 0.46 - 140 * intro ** 3 - Math.abs(step) * 4 - rise;
     const art = stage ? bosses[stage - 1] : frame;
 
@@ -316,7 +319,8 @@ export function render(g, dt, events) {
   const delta = g.x - previousX;
   previousX = g.x;
   stride += Math.abs(delta) * 0.19;
-  if (dt > 0) lateral = delta ? Math.sign(delta) : lateral * Math.exp(-dt * 21);
+  if (dt > 0)
+    lateral += (Math.sign(delta) - lateral) * (1 - Math.exp(-dt * 24));
   slam = Math.max(0, slam - dt * 4);
   if (
     events.some(([e, , z, type]) => e === "burst" && type === "boss" && z === 0)
@@ -346,7 +350,23 @@ export function render(g, dt, events) {
   camera.updateProjectionMatrix();
   camera.position.y = reduced.matches ? 0 : impact * 4 * Math.sin(t * 80);
   camera.position.x = reduced.matches ? 0 : impact * 2 * Math.sin(t * 54);
-  if (stage === 0 || stage === 3 || stage === 2)
+  if (!reduced.matches && stage === 1)
+    for (let i = 0; i < 7; i++)
+      draw(
+        soft,
+        ((t * 68 + i * 93) % 700) - 150,
+        130 + i * 89,
+        300,
+        42,
+        0xffb075,
+        0.19,
+      );
+  if (!reduced.matches && stage === 4)
+    for (const x of [32, 368]) {
+      light(x, 175, 108, 0x30ffda, 0.45 + 0.3 * Math.sin(t * 4));
+      line(x, 175, 200, 175 + ((t * 110) % 460), 2, 0x37ffda, 0.28);
+    }
+  if (!reduced.matches && (stage === 0 || stage === 3 || stage === 2))
     for (let i = 0; i < 40; i++) {
       const x = (i * 139) % 400,
         y =

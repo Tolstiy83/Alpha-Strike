@@ -64,6 +64,29 @@ function tone(freq, end, len, volume = 0.05, type = "sine") {
   osc.start();
   osc.stop(t + len);
 }
+let noise,
+  step = 0;
+function percussion(length, volume) {
+  if (!audio || muted) return;
+  if (!noise) {
+    noise = audio.createBuffer(
+      1,
+      Math.ceil(audio.sampleRate * 0.4),
+      audio.sampleRate,
+    );
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  const src = audio.createBufferSource(),
+    gain = audio.createGain(),
+    t = audio.currentTime;
+  src.buffer = noise;
+  gain.gain.value = volume;
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  src.connect(gain).connect(audio.destination);
+  src.start();
+  src.stop(t + length);
+}
 let landing = 0;
 function sound(events, dt) {
   if (landing > 0) {
@@ -76,9 +99,17 @@ function sound(events, dt) {
   beat -= dt;
   if (beat <= 0) {
     beat = g.boss?.hp > 0 ? 0.25 : 0.38;
-    const n = [55, 82, 110, 65, 55, 82, 98, 73][Math.floor(g.time / beat) % 8];
+    const n = [55, 82, 110, 65, 55, 82, 98, 73][step % 8];
     tone(n, n, 0.48, 0.055, "triangle");
-    tone(145, 32, 0.16, 0.08);
+    if (step % 2 === 0) tone(145, 32, 0.16, 0.08);
+    percussion(step % 4 === 2 ? 0.17 : 0.045, step % 4 === 2 ? 0.052 : 0.021);
+    if (step % 2 === 1) {
+      const note = [440, 523.25, 392, 329.63, 440, 659.25, 587.33, 392][
+        step >> 1
+      ];
+      tone(note, note, 0.46, 0.024, "triangle");
+    }
+    step = (step + 1) % 16;
     if (g.boss) tone(n * 3, n * 2, 0.21, 0.016, "sawtooth");
   }
   for (const [e, x, z, w, level] of events) {
@@ -101,6 +132,8 @@ function sound(events, dt) {
       $("toast").textContent = x;
       tone(430, 1200, 0.3);
     }
+    if ((e === "burst" && w === "boss") || e === "air") percussion(0.4, 0.15);
+    if (e === "support") tone(1450, 290, 0.09, 0.02);
     if (e === "bossRoar") tone(170, 28, 0.95, 0.12, "sawtooth");
     if (e === "boss") {
       landing = 0.6;
@@ -158,6 +191,7 @@ function modes() {
   );
 }
 function start(mode) {
+  beat = step = landing = 0;
   if (window.AudioContext) {
     audio ??= new AudioContext();
     audio.resume();
