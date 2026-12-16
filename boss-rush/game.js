@@ -6,6 +6,17 @@ export const stages = [
   ["Research Facility", "Patient Zero", 0x231641, 0xf853ff],
 ];
 export const weapons = ["Pistol", "Machine gun", "Shotgun", "Launcher"];
+export const evolutions = ["Plasma", "Minigun", "Thunder", "Swarm"];
+export function gunLabel(g) {
+  return g.levels[g.gun] === 4
+    ? "★ " + evolutions[g.gun]
+    : weapons[g.gun] + " Lv " + g.levels[g.gun];
+}
+function upgrade(g) {
+  const w = g.gun;
+  g.levels[w] = Math.min(4, g.levels[w] + 1);
+  g.events.push(["msg", gunLabel(g)]);
+}
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export function create(difficulty = 1) {
   return {
@@ -18,6 +29,7 @@ export function create(difficulty = 1) {
     gun: 0,
     levels: [1, 0, 0, 0],
     kills: 0,
+    pistolKills: 0,
     power: 1,
     rate: 1,
     drive: 50,
@@ -60,13 +72,19 @@ function hit(g, u, d, airstrike = false) {
   g.events.push(["burst", u.x, u.z, u.type]);
   if (u.type === "gold") {
     g.gun = u.reward;
-    g.levels[g.gun] = Math.min(3, g.levels[g.gun] + 1);
-    g.events.push(["msg", weapons[g.gun] + " Lv " + g.levels[g.gun]]);
+    upgrade(g);
   } else if (u.type === "green") {
     g.n = Math.min(20, g.n + 2);
     g.events.push(["msg", "+2 squad"]);
   } else {
     g.kills++;
+    if (
+      !airstrike &&
+      g.gun === 0 &&
+      g.levels[0] < 4 &&
+      ++g.pistolKills % 15 === 0
+    )
+      upgrade(g);
     g.drive = Math.min(100, g.drive + 3);
     g.air = Math.min(100, g.air + 2);
   }
@@ -207,7 +225,7 @@ export function tick(g, dt) {
     const w = g.gun,
       l = g.levels[w];
     g.shot =
-      [0.34, 0.15, 0.56, 0.95][w] /
+      (l === 4 ? [0.24, 0.09, 0.48, 0.81] : [0.34, 0.15, 0.56, 0.95])[w] /
       g.rate /
       (g.boost > 0 ? 2 : 1) /
       (1 + 0.11 * (l - 1));
@@ -223,8 +241,18 @@ export function tick(g, dt) {
         (w === 3 ? 2 + l * 0.65 : 1 + l * 0.6),
     );
     const victims =
-      w === 3 ? nearby : w === 2 ? nearby.slice(0, 2 * l + 1) : [first];
-    g.events.push(["shot", first.x, first.z, w]);
+      w === 3
+        ? l === 4
+          ? targets.filter((u) => u.z - first.z < 7)
+          : nearby
+        : w === 2
+          ? l === 4
+            ? targets.filter((u) => u.z - first.z < 3.5)
+            : nearby.slice(0, 2 * l + 1)
+          : w === 0 && l === 4
+            ? targets.slice(0, 3)
+            : [first];
+    g.events.push(["shot", first.x, first.z, w, l]);
     for (const u of victims)
       hit(g, u, damage * (u === first && w === 2 ? 2 : 1));
     if (w === 3) g.events.push(["burst", first.x, first.z, "boss"]);

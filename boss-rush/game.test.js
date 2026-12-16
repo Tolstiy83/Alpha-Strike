@@ -59,3 +59,39 @@ test("a defeated boss cannot attack during its exit", () => {
   tick(g, 0.6);
   assert.equal(g.phase, "clear");
 });
+
+test("pistol evolves after 45 direct kills and pierces three targets", () => {
+  const g = create();
+  g.wave = 5;
+  g.drop = 5;
+  const enemy = () => ({
+    x: 0,
+    z: 8,
+    hp: 1,
+    speed: 0,
+    enemy: true,
+    type: "grunt",
+  });
+  for (let i = 0; i < 45; i++) {
+    g.units = [enemy()];
+    g.shot = 0;
+    tick(g, 0.01);
+  }
+  assert.equal(g.levels[0], 4);
+  g.units = Array.from({ length: 4 }, enemy);
+  g.shot = 0;
+  tick(g, 0.01);
+  assert.equal(g.kills, 48);
+});
+test("fourth matching barrel evolves gear and further pickups cap at four", () => {
+  for (const reward of [1, 2, 3]) {
+    const g = create();
+    Object.assign(g, { x: -3, target: -3, wave: 5, drop: 5 });
+    for (let i = 0; i < 5; i++) {
+      g.shot = 0;
+      g.units = [{ type: "gold", x: -3, z: 5, hp: 0.1, speed: 0, reward }];
+      tick(g, 0.01);
+      assert.equal(g.levels[reward], Math.min(4, i + 1));
+    }
+  }
+});

@@ -1,4 +1,12 @@
-import { create, tick, advance, ability, stages, clamp } from "./game.js";
+import {
+  create,
+  tick,
+  advance,
+  ability,
+  gunLabel,
+  stages,
+  clamp,
+} from "./game.js";
 import { render } from "./view.js";
 const $ = (id) => document.getElementById(id);
 const menu = $("menu"),
@@ -43,7 +51,7 @@ function sound(events, dt) {
     tone(145, 32, 0.16, 0.08);
     if (g.boss) tone(n * 3, n * 2, 0.21, 0.016, "sawtooth");
   }
-  for (const [e, x, z, w] of events) {
+  for (const [e, x, z, w, level] of events) {
     if (e === "burst" && w === "boss") {
       tone(120, 23, 0.9, 0.19);
       tone(49, 22, 0.7, 0.085, "sawtooth");
@@ -52,7 +60,7 @@ function sound(events, dt) {
       tone(220, 880, 0.95, 0.09, "triangle");
     if (e === "shot")
       tone(
-        [620, 380, 220, 115][w],
+        (level === 4 ? [1150, 510, 310, 160] : [620, 380, 220, 115])[w],
         38,
         [0.1, 0.07, 0.19, 0.38][w],
         0.045,
@@ -220,7 +228,7 @@ function hud() {
   label("team", String(g.n));
   label(
     "gun",
-    ["Pistol", "MG", "Shotgun", "RPG"][g.gun] + " Lv " + g.levels[g.gun],
+    gunLabel(g).replace("Machine gun", "MG").replace("Launcher", "RPG"),
   );
   const b = g.boss;
   $("wave").classList.toggle("boss", !!b);

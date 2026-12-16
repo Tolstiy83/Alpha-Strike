@@ -371,7 +371,7 @@ export function render(g, dt, events) {
       line(x + 11, y - 35, x + 11, y - 47, 3, 0xffffaa, recoil);
     }
   }
-  for (const [e, x, z, type] of events) {
+  for (const [e, x, z, type, level] of events) {
     const X = lane(x, z),
       Y =
         g.boss && x === 0 && z > 0
@@ -381,6 +381,8 @@ export function render(g, dt, events) {
       for (let i = 0; i < Math.min(5, g.n); i++)
         fx.push({
           shot: true,
+          gun: type,
+          legend: level === 4,
           x:
             center +
             (i - (Math.min(g.n, 5) - 1) / 2) * (43 - 4.5 * Math.abs(g.x)) +
@@ -456,15 +458,23 @@ export function render(g, dt, events) {
         dy = f.Y - f.y,
         x = f.x + dx * p,
         y = f.y + dy * p;
-      light(x, y, 27, g.boost > 0 ? 0x22ceff : 0xff8418);
-      line(
-        x,
-        y,
-        x - dx * 0.14,
-        y - dy * 0.14,
-        3,
-        g.boost > 0 ? 0x79eaff : 0xff9026,
-      );
+      const tint = f.legend
+        ? [0x35faff, 0xffc728, 0xc065ff, 0xff4530][f.gun]
+        : g.boost > 0
+          ? 0x22ceff
+          : 0xff8418;
+      light(x, y, f.legend ? 44 : 27, tint);
+      if (f.legend) {
+        if (f.gun === 0) line(f.x, f.y, x, y, 2, tint, 0.65);
+        if (f.gun === 1) line(x + 4, y + 22, x + 4, y + 33, 3, tint);
+        if (f.gun === 2)
+          for (const d of [-1, 1])
+            line(x + d * 60 * p, y, x + d * 50 * p, y + 16, 3, tint);
+        if (f.gun === 3)
+          for (const d of [-1, 1])
+            light(x + d * 46 * Math.sin(p * Math.PI), y, 30, tint);
+      }
+      line(x, y, x - dx * 0.14, y - dy * 0.14, 3, tint);
       line(x, y, x - dx * 0.13, y - dy * 0.13, 1.25, 0xffffbf);
     } else {
       const a = 0.4 - f.life,

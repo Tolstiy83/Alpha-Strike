@@ -10,3 +10,5 @@ This standalone campaign has five sectors. No account, saved run, or original-ga
 The fixed portrait view uses layered WebP artwork rendered in Three.js. Each boss approach offers a left equipment barrel and a right recruitment barrel.
 
 Run `npm run build` for a patch release or `npm run build -- --minor` for the next feature release. Each also creates a self-contained game in `offline/`.
+
+Each 15 direct pistol kills upgrades it, reaching piercing Plasma at 45. Collect four matching gold barrel rewards across sectors to evolve gear into Minigun (rapid fire), Thunder (wide blast), or Swarm (deep splash). A star marks legendary gear.
