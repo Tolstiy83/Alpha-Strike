@@ -172,7 +172,9 @@ function gait(u, t) {
     t * (u.type === "runner" ? 3.6 : u.type === "tank" ? 1.35 : 1.85) +
     Math.abs(u.x * 3.8);
   if (u.type === "grunt") return strides[Math.floor(cycle * 8) % 8];
-  return specials[(u.type === "tank" ? 4 : 0) + (Math.floor(cycle * 4) % 4)];
+  return specials[
+    (["tank", "elite"].includes(u.type) ? 4 : 0) + (Math.floor(cycle * 4) % 4)
+  ];
 }
 function monster(u, t, boss, time) {
   const x = lane(u.x, u.z),
@@ -209,7 +211,13 @@ function monster(u, t, boss, time) {
   const y = road(u.z),
     size =
       (86 - u.z * 1.28) *
-      (u.type === "tank" ? 1.48 : u.type === "runner" ? 0.85 : 1);
+      (u.type === "elite"
+        ? 2.1
+        : u.type === "tank"
+          ? 1.48
+          : u.type === "runner"
+            ? 0.85
+            : 1);
   draw(soft, x, y, size * 0.86, size * 0.22, 0x000000, 0.88);
   draw(
     gait(u, t),
@@ -234,7 +242,26 @@ function barrel(u, index) {
     w = 108 - u.z * 1.6;
   draw(soft, x, y + w * 0.29, w * 1.3, w * 0.35, 0x000000);
   light(x, y, w * 1.6, gold ? 0xff9d16 : 0x24ea47, 0.8);
-  draw(squad[gold ? 2 : 3], x, y, w, w);
+  if (u.type === "truck") {
+    draw(null, x, y, w * 0.67, w * 0.45, 0xb72512);
+    draw(null, x + w * 0.24, y - 6, w * 0.22, w * 0.18, 0x202b3f);
+    for (const d of [-1, 1])
+      draw(soft, x + d * w * 0.21, y + w * 0.22, 24, 24, 0x000000);
+  } else if (u.type === "cage") {
+    draw(squad[0], x, y, w * 0.65, w * 0.65);
+    for (let j = -2; j <= 2; j++)
+      draw(null, x + j * w * 0.13, y, 3, w * 0.65, 0xbacdda);
+    for (const d of [-1, 1])
+      draw(null, x, y + d * w * 0.32, w * 0.58, 4, 0xaabdce);
+  } else
+    draw(
+      squad[gold ? 2 : 3],
+      x,
+      y,
+      w,
+      w,
+      u.type === "cache" ? 0xd357ff : 0xffffff,
+    );
   const rotation = u.z * 1.7;
   if (Math.cos(rotation) > 0)
     line(
@@ -254,7 +281,9 @@ function barrel(u, index) {
   el.hidden = false;
   el.style.left = x / 4 + "%";
   el.style.top = y / 8 + "%";
-  el.dataset.reward = gold ? ["", "MG", "SHOTGUN", "RPG"][u.reward] : "+2";
+  el.dataset.reward =
+    { truck: "FUEL", cache: "?", cage: "SAVE" }[u.type] ||
+    (gold ? ["", "MG", "SHOTGUN", "RPG"][u.reward] : "+2");
   el.style.setProperty("--color", gold ? "#ffbf40" : "#27deff");
   el.textContent = Math.ceil(u.hp);
 }
@@ -341,6 +370,7 @@ export function render(g, dt, events) {
   for (const u of g.units) if (!u.enemy && u.hp > 0) barrel(u, count++);
   for (let i = count; i < tags.length; i++) tags[i].hidden = true;
   const center = 200 + g.x * 39;
+  if (g.shield > 0) light(center, 610, 260, 0x20cfff, 0.8);
   for (let i = 0; i < g.n; i++) {
     const row = Math.floor(i / 5),
       col = i % 5;

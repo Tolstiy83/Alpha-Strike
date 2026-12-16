@@ -39,6 +39,10 @@ export function create(difficulty = 1) {
     time: 0,
     units: [],
     phase: "play",
+    shield: 0,
+    chain: 0,
+    lastKill: -10,
+    extra: 0,
     wave: 0,
     drop: 0,
     shot: 0,
@@ -52,6 +56,10 @@ export function advance(g, choice) {
   if (choice === 1) g.rate *= 1.25;
   if (choice === 2) g.n = Math.min(20, g.n + 3);
   Object.assign(g, {
+    extra: 0,
+    chain: 0,
+    lastKill: -10,
+    shield: 0,
     stage: g.stage + 1,
     time: 0,
     phase: "play",
@@ -70,7 +78,24 @@ function hit(g, u, d, airstrike = false) {
   g.events.push(["hit", u.x, u.z]);
   if (u.hp > 0) return;
   g.events.push(["burst", u.x, u.z, u.type]);
-  if (u.type === "gold") {
+  if (u.type === "truck") {
+    for (const foe of g.units)
+      if (foe.enemy && foe !== g.boss && Math.abs(foe.z - u.z) < 5)
+        hit(g, foe, 80, true);
+    g.events.push(["burst", u.x, u.z, "boss"], ["msg", "Fuel truck detonated"]);
+  } else if (u.type === "cache") {
+    if (u.reward === 0) {
+      g.shield = 7;
+      g.events.push(["msg", "Shield · 7s"]);
+    } else if (u.reward === 1) {
+      g.air = 100;
+      g.events.push(["msg", "Airstrike ready"]);
+    } else upgrade(g);
+  } else if (u.type === "cage") {
+    g.n = Math.min(20, g.n + 1);
+    g.shield = 5;
+    g.events.push(["msg", "Rescued · Shield 5s"]);
+  } else if (u.type === "gold") {
     g.gun = u.reward;
     upgrade(g);
   } else if (u.type === "green") {
@@ -78,6 +103,9 @@ function hit(g, u, d, airstrike = false) {
     g.events.push(["msg", "+2 squad"]);
   } else {
     g.kills++;
+    g.chain = g.time - g.lastKill < 1.6 ? g.chain + 1 : 1;
+    g.lastKill = g.time;
+    if (g.chain === 10) g.events.push(["msg", "Streak · +30% damage"]);
     if (
       !airstrike &&
       g.gun === 0 &&
@@ -104,7 +132,7 @@ export function ability(g, key) {
   g.events.push(["msg", key === "drive" ? "Overdrive" : "Airstrike"], [key]);
 }
 function hurt(g, d) {
-  if (g.guard > 0) return;
+  if (g.guard > 0 || g.shield > 0) return;
   g.guard = 0.55;
   if (g.n > 1) g.n--;
   else g.hp -= d;
@@ -129,6 +157,22 @@ export function tick(g, dt) {
   }
   g.time += dt;
   g.guard -= dt;
+  g.shield -= dt;
+  if (g.time - g.lastKill >= 1.6) g.chain = 0;
+  if (g.hp <= 40 && !g.rescued) {
+    g.rescued = true;
+    g.air = 100;
+    g.events.push(["msg", "Emergency airstrike ready"]);
+  }
+  if (!g.boss && g.time < 32 && g.time > [4, 10, 16, 22][g.extra]) {
+    const type = ["truck", "cache", "cage", "truck"][g.extra++];
+    spawn(g, type, type === "truck" ? 3 : -3, 20, 4, 2.05, false).reward =
+      Math.floor(Math.random() * 3);
+    if (type === "cage") {
+      spawn(g, "elite", 0, 24, 24 + g.stage * 8, 1.8);
+      g.events.push(["msg", "Heavy incoming"]);
+    }
+  }
   g.boost -= dt;
   g.shot -= dt;
   g.x += clamp(g.target - g.x, -dt * 17, dt * 17);
@@ -231,6 +275,7 @@ export function tick(g, dt) {
       (1 + 0.11 * (l - 1));
     const damage =
       [1, 0.78, 1.4, 6][w] *
+      (g.chain >= 10 ? 1.3 : 1) *
       g.power *
       (1 + 0.1 * (l - 1)) *
       (1 + 0.22 * (g.n - 1));

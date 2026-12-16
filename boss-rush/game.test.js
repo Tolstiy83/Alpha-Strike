@@ -95,3 +95,22 @@ test("fourth matching barrel evolves gear and further pickups cap at four", () =
     }
   }
 });
+
+test("a fuel truck hits nearby enemies and spares distant units", () => {
+  const g = create();
+  Object.assign(g, { wave: 5, drop: 5, x: 3, target: 3 });
+  g.units = [
+    { type: "truck", hp: 1, x: 3, z: 9, speed: 0 },
+    ...[10, 18].map((z) => ({
+      type: "grunt",
+      x: 0,
+      z,
+      hp: 2,
+      speed: 0,
+      enemy: true,
+    })),
+  ];
+  tick(g, 0.01);
+  assert.equal(g.kills, 1);
+  assert.equal(g.units[2].hp, 2);
+});
