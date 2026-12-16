@@ -243,6 +243,24 @@ function pause() {
       " kills\nA/D or arrows to move · Q/E abilities\n3 Medic · 4 Heavy (+12% speed)\n5 Sniper · 7 Engineer · 9 Drone\nCages unlock early engineer shields.",
     [
       ["Resume", resume],
+      ...(document.fullscreenEnabled
+        ? [
+            [
+              document.fullscreenElement ? "Exit fullscreen" : "Fullscreen",
+              async () => {
+                try {
+                  if (document.fullscreenElement)
+                    await document.exitFullscreen();
+                  else await document.documentElement.requestFullscreen();
+                  pause();
+                } catch {
+                  menu.querySelector("p").textContent =
+                    "Fullscreen unavailable";
+                }
+              },
+            ],
+          ]
+        : []),
       [soundLabel(), toggle],
       ["Restart", () => start(g.mode)],
       ["Main menu", home],
@@ -360,6 +378,7 @@ function hud() {
     label(k, pct === 100 ? "READY" : pct + "%");
   }
 }
+let lastPause = 0;
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.08, (now - last) / 1000);
@@ -374,9 +393,21 @@ function frame(now) {
     if ((notice -= dt) <= 0) label("toast", "");
     if (g.phase !== "play") result();
   }
+  if (screen === "pause" && now - lastPause < 200) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastPause = now;
   hud();
   render(g, screen === "pause" ? 0 : dt, g.events.splice(0));
   requestAnimationFrame(frame);
 }
 home();
 requestAnimationFrame(frame);
+
+if (
+  import.meta.env.PROD &&
+  location.protocol !== "file:" &&
+  "serviceWorker" in navigator
+)
+  navigator.serviceWorker.register("./sw.js").catch(console.warn);

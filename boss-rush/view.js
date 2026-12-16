@@ -6,7 +6,12 @@ const camera = new T.OrthographicCamera(0, 400, 800, 0, 0.1, 100);
 camera.position.z = 10;
 const scene = new T.Scene();
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(
+    Math.min(
+      devicePixelRatio,
+      matchMedia("(pointer: coarse)").matches ? 1.5 : 2,
+    ),
+  );
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
 }
 new ResizeObserver(resize).observe(canvas);
@@ -513,6 +518,7 @@ export function render(g, dt, events) {
       for (let j = 0; j < 7; j++)
         burst(100 + Math.random() * 200, 160 + Math.random() * 300, 15);
   }
+  if (fx.length > 180) fx.splice(0, fx.length - 180);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
     f.life -= dt * (finish > 0 ? 0.42 : 1);

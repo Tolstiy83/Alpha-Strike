@@ -12,6 +12,23 @@ const options = {
   define: { __VERSION__: JSON.stringify(version) },
 };
 await build(options);
+const files = [
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "icon-192.png",
+  "icon-512.png",
+  ...fs.readdirSync("dist/assets").map((f) => "assets/" + f),
+];
+fs.writeFileSync(
+  "dist/sw.js",
+  `
+const prefix="alpha-rush:"+self.registration.scope+":",key=prefix+"${version}"
+self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(${JSON.stringify(files)})).then(()=>self.skipWaiting()))
+self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==key).map(k=>caches.delete(k)))).then(()=>clients.claim()))
+self.onfetch=e=>{if(e.request.method==="GET")e.respondWith(caches.open(key).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)))}
+`,
+);
 const { output } = await build({
   ...options,
   build: { write: false, assetsInlineLimit: () => true },
@@ -20,7 +37,8 @@ const code = output.find((x) => x.isEntry).code;
 const css = output.find((x) => x.fileName.endsWith(".css")).source;
 const html = output
   .find((x) => x.fileName === "index.html")
-  .source.replace(/<script [^>]*><\/script>/, "")
+  .source.replace(/<link [^>]*(manifest|apple-touch-icon)[^>]*>/g, "")
+  .replace(/<script [^>]*><\/script>/, "")
   .replace(/<link [^>]*stylesheet[^>]*>/, () => "<style>" + css + "</style>")
   .replace(
     "</html>",
