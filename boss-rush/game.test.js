@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { create, tick, advance, ability } from "./game.js";
+test("a moving player can finish all five sectors", () => {
+  const g = create();
+  for (let stage = 0; stage < 5; stage++) {
+    for (let i = 0; i < 3600 && g.phase === "play"; i++) {
+      const drop = g.units.find((u) => !u.enemy && u.hp > 0);
+      g.target = g.boss?.warn
+        ? ([-3, 0, 3].find((x) =>
+            g.boss.zones.every((z) => Math.abs(x - z) > 1.85),
+          ) ?? 0)
+        : (drop?.x ?? 0);
+      for (const k of ["drive", "air"])
+        if (g.units.length > 6 || g.boss) ability(g, k);
+      tick(g, 1 / 30);
+      g.events.length = 0;
+    }
+    assert.ok(g.time > 35);
+    assert.equal(g.phase, stage === 4 ? "won" : "clear");
+    advance(g, 0);
+  }
+});
+test("left lane camping is lethal", () => {
+  const g = create();
+  g.target = -3;
+  for (let i = 0; i < 1800; i++) tick(g, 1 / 30);
+  assert.equal(g.phase, "lost");
+});
+test("abilities spend their charge once", () => {
+  const g = create();
+  g.wave = 5;
+  g.drive = 100;
+  ability(g, "drive");
+  tick(g, 0.5);
+  ability(g, "drive");
+  assert.equal(g.boost, 4.5);
+  assert.equal(g.drive, 1);
+});
+
+test("boss approach offers staggered pickups without spawning extra attackers", () => {
+  const g = create();
+  Object.assign(g, { time: 33, wave: 5, drop: 5 });
+  tick(g, 1 / 60);
+  assert.equal(g.units.filter((u) => u.enemy).length, 1);
+  const gold = g.units.find((u) => u.type === "gold"),
+    green = g.units.find((u) => u.type === "green");
+  assert.ok(gold.x < 0 && green.x > 0 && gold.z < green.z);
+});

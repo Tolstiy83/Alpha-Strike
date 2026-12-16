@@ -1,0 +1,264 @@
+import { create, tick, advance, ability, stages, clamp } from "./game.js";
+import { render } from "./view.js";
+const $ = (id) => document.getElementById(id);
+const menu = $("menu"),
+  names = ["Easy", "Normal", "Hard"];
+let difficulty = 1,
+  g = create(),
+  muted = false,
+  audio,
+  beat = 0,
+  notice = 0,
+  drag,
+  screen = "home";
+const keys = new Set();
+function tone(freq, end, len, volume = 0.05, type = "sine") {
+  if (!audio || muted) return;
+  const osc = audio.createOscillator(),
+    gain = audio.createGain(),
+    t = audio.currentTime;
+  osc.type = type;
+  osc.frequency.value = freq;
+  osc.frequency.exponentialRampToValueAtTime(end, t + len);
+  gain.gain.value = volume;
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  osc.connect(gain).connect(audio.destination);
+  osc.start();
+  osc.stop(t + len);
+}
+let landing = 0;
+function sound(events, dt) {
+  if (landing > 0) {
+    landing -= dt;
+    if (landing <= 0 && g.boss) {
+      tone(110, 26, 0.75, 0.24);
+      tone(78, 36, 0.29, 0.08, "sawtooth");
+    }
+  }
+  beat -= dt;
+  if (beat <= 0) {
+    beat = g.boss?.hp > 0 ? 0.25 : 0.38;
+    const n = [55, 82, 110, 65, 55, 82, 98, 73][Math.floor(g.time / beat) % 8];
+    tone(n, n, 0.48, 0.055, "triangle");
+    tone(145, 32, 0.16, 0.08);
+    if (g.boss) tone(n * 3, n * 2, 0.21, 0.016, "sawtooth");
+  }
+  for (const [e, x, z, w] of events) {
+    if (e === "shot")
+      tone(
+        [620, 380, 220, 115][w],
+        38,
+        [0.1, 0.07, 0.19, 0.38][w],
+        0.045,
+        "sawtooth",
+      );
+    if (e === "msg") {
+      notice = 1.45;
+      $("toast").textContent = x;
+      tone(430, 1200, 0.3);
+    }
+    if (e === "boss") {
+      landing = 0.6;
+      tone(260, 32, 1.8, 0.15, "sawtooth");
+    }
+    if (e === "air") {
+      tone(1300, 58, 0.7, 0.075, "sawtooth");
+      tone(83, 24, 1.2, 0.21);
+    }
+    if (e === "drive") tone(95, 960, 0.72, 0.08, "triangle");
+    if (e === "warn") tone(480, 820, 0.5, 0.07, "square");
+    if (e === "hurt" || e === "air") tone(150, 22, 0.65, 0.12, "triangle");
+  }
+}
+function show(title, body, actions) {
+  drag = null;
+  keys.clear();
+  menu.hidden = false;
+  const panel = document.createElement("article");
+  panel.innerHTML =
+    "<small>ALPHA STRIKE　 /　" +
+    (typeof __VERSION__ === "undefined" ? "DEV" : __VERSION__) +
+    "</small><h1>" +
+    title +
+    "</h1><p></p>";
+  panel.querySelector("p").textContent = body;
+  for (const [label, fn] of actions) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = fn;
+    panel.append(b);
+  }
+  menu.replaceChildren(panel);
+}
+function resume() {
+  menu.hidden = true;
+  screen = "play";
+  $("toast").textContent = "";
+  notice = 0;
+}
+function start() {
+  if (window.AudioContext) {
+    audio ??= new AudioContext();
+    audio.resume();
+  }
+  g = create([0.73, 1, 1.35][difficulty]);
+  resume();
+  g.events.push(["msg", stages[0][0]]);
+}
+function toggle() {
+  muted = !muted;
+  screen === "home" ? home() : pause();
+}
+const soundLabel = () => (muted ? "Sound off" : "Sound on");
+function home() {
+  screen = "home";
+  g = create();
+  tick(g, 0.01);
+  for (const u of g.units) u.z -= 11;
+  show(
+    "Boss Rush",
+    "Drag to move · Auto-fire\nLeft for gear • Center for hordes\nRight for recruits\nDodge red zones and charge abilities.",
+    [
+      ["Start campaign", start],
+      [
+        "Difficulty · " + names[difficulty],
+        () => {
+          difficulty = (difficulty + 1) % 3;
+          home();
+        },
+      ],
+      [soundLabel(), toggle],
+    ],
+  );
+}
+function pause() {
+  screen = "pause";
+  show(
+    "Paused",
+    stages[g.stage][0] +
+      " · " +
+      g.kills +
+      " kills\nA/D or arrows to move · Q/E abilities\nA medic joins at 3 troops and restores 5 HP every 6 seconds.",
+    [
+      ["Resume", resume],
+      [soundLabel(), toggle],
+      ["Restart", start],
+      ["Main menu", home],
+    ],
+  );
+}
+function result() {
+  screen = g.phase;
+  if (screen === "clear")
+    show(
+      "Sector clear",
+      "Next · " +
+        stages[g.stage + 1][0] +
+        "\nRecover 25 HP and choose a bonus.",
+      ["+25% damage", "+25% fire rate", "+3 squad"].map((v, i) => [
+        v,
+        () => {
+          advance(g, i);
+          resume();
+          g.events.push(["msg", stages[g.stage][0]]);
+        },
+      ]),
+    );
+  else
+    show(
+      screen === "won" ? "Victory" : "Overrun",
+      stages[g.stage][0] + " · " + g.kills + " kills",
+      [
+        ["Try again", start],
+        ["Main menu", home],
+      ],
+    );
+}
+$("pause").onclick = pause;
+for (const k of ["air", "drive"]) $(k).onclick = () => ability(g, k);
+const canvas = document.querySelector("canvas");
+canvas.onpointerdown = (e) => {
+  if (drag || screen !== "play") return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { id: e.pointerId, x: e.clientX, start: g.target };
+};
+canvas.onpointermove = (e) => {
+  if (drag?.id === e.pointerId)
+    g.target = clamp(
+      drag.start + (10 * (e.clientX - drag.x)) / canvas.clientWidth,
+      -3,
+      3,
+    );
+};
+canvas.onlostpointercapture = () => (drag = null);
+window.onblur = () => {
+  if (screen === "play") pause();
+};
+window.onkeydown = (e) => {
+  if (e.code === "Escape" && !e.repeat) {
+    if (screen === "play") pause();
+    else if (screen === "pause") resume();
+    return;
+  }
+  if (screen !== "play") return;
+  keys.add(e.code);
+  if (e.code === "KeyQ") ability(g, "drive");
+  if (e.code === "KeyE") ability(g, "air");
+};
+window.onkeyup = (e) => keys.delete(e.code);
+function label(id, value) {
+  if ($(id).textContent !== value) $(id).textContent = value;
+}
+function hud() {
+  label("hp", String(g.hp));
+  label("team", String(g.n));
+  label(
+    "gun",
+    ["Pistol", "MG", "Shotgun", "RPG"][g.gun] + " Lv " + g.levels[g.gun],
+  );
+  const b = g.boss;
+  $("wave").classList.toggle("boss", !!b);
+  label(
+    "wave",
+    b
+      ? (b.warn ? "MOVE!" : stages[g.stage][1]) +
+          " · " +
+          Math.max(0, Math.ceil(b.hp)) +
+          " HP"
+      : stages[g.stage][0] + "  /  " + g.wave + " of 5",
+  );
+  $("wave").style.background = b
+    ? "linear-gradient(90deg,#a61936 " +
+      Math.max(0, (b.hp / b.max) * 100) +
+      "%,#091726 0)"
+    : "";
+  for (const k of ["air", "drive"]) {
+    const pct = Math.floor(g[k]);
+    $(k).disabled =
+      pct < 100 || (k === "air" && !g.units.some((u) => u.enemy && u.hp > 0));
+    const name = k === "air" ? "Airstrike" : "Overdrive";
+    $(k).style.setProperty("--pct", pct + "%");
+    $(k).setAttribute("aria-label", name + " " + pct + "%");
+    label(k, pct === 100 ? "READY" : pct + "%");
+  }
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.08, (now - last) / 1000);
+  last = now;
+  if (screen === "play") {
+    const dir =
+      Number(keys.has("KeyD") || keys.has("ArrowRight")) -
+      Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+    if (dir) g.target = clamp(g.target + dir * dt * 8, -3, 3);
+    tick(g, dt);
+    sound(g.events, dt);
+    if ((notice -= dt) <= 0) label("toast", "");
+    if (g.phase !== "play") result();
+  }
+  hud();
+  render(g, screen === "pause" ? 0 : dt, g.events.splice(0));
+  requestAnimationFrame(frame);
+}
+home();
+requestAnimationFrame(frame);
