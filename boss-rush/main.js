@@ -152,7 +152,7 @@ function pause() {
     stages[g.stage][0] +
       " · " +
       g.kills +
-      " kills\nA/D or arrows to move · Q/E abilities\nA medic joins at 3 troops and restores 5 HP every 6 seconds.",
+      " kills\nA/D or arrows to move · Q/E abilities\n3 Medic · 4 Heavy (+12% speed)\n5 Sniper · 7 Engineer · 9 Drone\nCages unlock early engineer shields.",
     [
       ["Resume", resume],
       [soundLabel(), toggle],

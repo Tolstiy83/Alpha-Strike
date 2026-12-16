@@ -48,6 +48,9 @@ export function create(difficulty = 1) {
     shot: 0,
     guard: 0,
     medic: 0,
+    drone: 0,
+    snipe: 0,
+    repair: 0,
   };
 }
 export function advance(g, choice) {
@@ -94,7 +97,8 @@ function hit(g, u, d, airstrike = false) {
   } else if (u.type === "cage") {
     g.n = Math.min(20, g.n + 1);
     g.shield = 5;
-    g.events.push(["msg", "Rescued · Shield 5s"]);
+    g.engineer = true;
+    g.events.push(["msg", "Engineer · Shield 5s"]);
   } else if (u.type === "gold") {
     g.gun = u.reward;
     upgrade(g);
@@ -176,6 +180,30 @@ export function tick(g, dt) {
   g.boost -= dt;
   g.shot -= dt;
   g.x += clamp(g.target - g.x, -dt * 17, dt * 17);
+  if ((g.engineer || g.n >= 7) && (g.repair += dt) >= 14) {
+    g.shield = Math.max(3, g.shield);
+    g.repair = 0;
+  }
+  if (g.n >= 5 && (g.snipe -= dt) <= 0) {
+    const target = g.units
+      .filter((u) => u.enemy && u.hp > 0)
+      .sort((a, b) => b.hp - a.hp)[0];
+    if (target) {
+      hit(g, target, 5, true);
+      g.events.push(["support", target.x, target.z, "sniper"]);
+      g.snipe = 3;
+    }
+  }
+  if (g.n >= 9 && (g.drone -= dt) <= 0) {
+    const target = g.units
+      .filter((u) => u.enemy && u.hp > 0)
+      .sort((a, b) => a.z - b.z)[0];
+    if (target) {
+      hit(g, target, 1, true);
+      g.events.push(["support", target.x, target.z, "drone"]);
+      g.drone = 0.7;
+    }
+  }
   g.medic += dt;
   if (g.n >= 3 && g.medic > 6) {
     g.hp = Math.min(100, g.hp + 5);
@@ -271,6 +299,7 @@ export function tick(g, dt) {
     g.shot =
       (l === 4 ? [0.24, 0.09, 0.48, 0.81] : [0.34, 0.15, 0.56, 0.95])[w] /
       g.rate /
+      (g.n >= 4 ? 1.12 : 1) /
       (g.boost > 0 ? 2 : 1) /
       (1 + 0.11 * (l - 1));
     const damage =

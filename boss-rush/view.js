@@ -370,6 +370,25 @@ export function render(g, dt, events) {
   for (const u of g.units) if (!u.enemy && u.hp > 0) barrel(u, count++);
   for (let i = count; i < tags.length; i++) tags[i].hidden = true;
   const center = 200 + g.x * 39;
+  if (g.n >= 9) {
+    const dx = center + Math.sin(t * 3) * 55,
+      dy = 522 + Math.sin(t * 6) * 4;
+    draw(null, dx, dy, 34, 4, 0x12263a);
+    draw(null, dx, dy, 14, 11, 0x7aaadc);
+    for (const sign of [-1, 1]) {
+      draw(
+        null,
+        dx + sign * 16,
+        dy - 4,
+        16,
+        2,
+        0xc6efff,
+        0.8,
+        Math.sin(t * 42),
+      );
+      light(dx + sign * 16, dy, 16, 0x22ddff);
+    }
+  }
   if (g.shield > 0) light(center, 610, 260, 0x20cfff, 0.8);
   for (let i = 0; i < g.n; i++) {
     const row = Math.floor(i / 5),
@@ -407,6 +426,15 @@ export function render(g, dt, events) {
         g.boss && x === 0 && z > 0
           ? clamp(road(z) + 80, 395, 518) - 61
           : road(z) - 26;
+    if (e === "support")
+      fx.push({
+        beam: true,
+        x: center,
+        y: type === "drone" ? 522 : 564,
+        X,
+        Y,
+        life: 0.16,
+      });
     if (e === "shot")
       for (let i = 0; i < Math.min(5, g.n); i++)
         fx.push({
@@ -455,7 +483,8 @@ export function render(g, dt, events) {
       fx.splice(i, 1);
       continue;
     }
-    if (f.fall) {
+    if (f.beam) line(f.x, f.y, f.X, f.Y, 2, 0x63ffff, f.life / 0.16);
+    else if (f.fall) {
       const p = 1 - f.life / 0.32;
       draw(
         f.fall,

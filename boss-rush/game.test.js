@@ -114,3 +114,21 @@ test("a fuel truck hits nearby enemies and spares distant units", () => {
   assert.equal(g.kills, 1);
   assert.equal(g.units[2].hp, 2);
 });
+
+test("sniper selects highest health while drone targets nearest", () => {
+  const g = create();
+  Object.assign(g, { n: 9, shot: 10, wave: 5, drop: 5 });
+  g.units = [3, 8].map((z) => ({
+    type: "tank",
+    x: 0,
+    z,
+    hp: z,
+    speed: 0,
+    enemy: true,
+  }));
+  tick(g, 0.01);
+  assert.deepEqual(
+    g.units.map((u) => u.hp),
+    [2, 3],
+  );
+});
